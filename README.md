@@ -192,3 +192,78 @@ clé : mêmes clés, même nombre de lignes, valeurs proches selon la tolérance
 - [x] Étape 5 : tests (`python -m pytest`, 71 tests)
 - [ ] Étape 6 : comparaison et validation
 - [~] Étape 7 : documentation : `audit_rules.md` écrit ; reste le `pip freeze` final et les résultats réels
+
+
+---
+
+# J3 : version PySpark
+
+Reproduction des traitements A et B de J2 avec Spark (DataFrame / SQL). La référence Python (J2) reste la
+vérité de comparaison : mêmes fenêtres, mêmes clés, mêmes tolérances (`|v - r| <= 1e-9 + 1e-9 |r|`).
+Règles Spark détaillées dans `audit_rules.md` (section 10) et rapport complet dans `docs/J3_rapport.tex`.
+
+## Structure ajoutée
+
+```
+src/
+├── spark_common.py          session Spark (UTC, ANSI off, partitions réglables), conversion Spark -> pandas
+├── metropt3_spark.py        MetroPT-3 : traitement A (+ rapport de qualité) puis B
+├── ukdale_spark.py          UK-DALE : décodage FLAC distribué + traitement A puis B
+├── datamining_spark.py      traitement B générique (grille complète + fonctions de fenêtre)
+└── compare_python_spark.py  rapport d'équivalence sur les CSV (results/ contre results/spark/)
+tests/
+├── conftest.py              fixture `spark` (tests ignorés si Java ou PySpark sont absents)
+├── test_spark_metropt3.py   20 tests (traitement A)
+├── test_spark_ukdale.py     27 tests (traitement A)
+├── test_spark_datamining.py 16 tests (traitement B)
+└── test_spark_real_data.py  6 tests sur les vrais fichiers, comparés aux CSV de J2
+docs/                        J3_pyspark.md, J3_rapport.tex
+results/spark/               sorties Spark (metropt3/, ukdale/, equivalence_report.json)
+```
+
+## Installation supplémentaire
+
+`pyspark==4.3.0` et `pyarrow==26.0.1` sont dans `requirements.txt`. Java 17 ou plus est requis (`java -version`).
+Utiliser pandas 2.3.3 (PySpark 4.3 signale que pandas 3 n'est pas entièrement supporté).
+
+## Lancer MetroPT-3 (traitements A puis B)
+
+```bash
+python -m src.metropt3_spark --input "data/metropt3/MetroPT3(AirCompressor).csv"
+# sorties : results/spark/metropt3/metropt3_features.csv, metropt3_datamining.csv,
+#           metropt3_quality_report.json, metropt3_spark_run.json
+# options : --all-variables, --history-minutes 5, --no-datamining
+```
+
+## Lancer UK-DALE (traitements A puis B)
+
+```bash
+python -m src.ukdale_spark --input data/ukdale/vi-1363392000_236972.flac \
+    --calibration data/ukdale/calibration_house_1.cfg
+# sorties : results/spark/ukdale/ukdale_features.csv, ukdale_datamining.csv,
+#           ukdale_quality_report.json, ukdale_spark_run.json
+# options : --preaggregate (sommes partielles dans les tâches), --block-windows N (secondes par tâche),
+#           --max-seconds N (extrait), plusieurs fichiers FLAC acceptés après --input
+```
+
+## Options utiles à J4
+
+`--master local[1|2|4]` (nombre de nœuds simulés), `--shuffle-partitions 16|64|256`, `--driver-memory`.
+Chaque exécution écrit un fichier `*_spark_run.json` (réglages Spark, durées indicatives).
+
+## Équivalence Python / Spark
+
+```bash
+python -m src.compare_python_spark       # écrit results/spark/equivalence_report.json
+python -m pytest tests                   # 71 tests J2 + 63 tests Spark (+ 6 sur les vrais fichiers)
+python -m pytest -k "not real_data"      # sans les vrais fichiers
+```
+
+Les résultats Python de J2 (`results/`) doivent exister avant `compare_python_spark`.
+
+## Avancement J3
+
+- [x] Traitements A et B MetroPT-3 en Spark, équivalents à la référence sur les vrais fichiers
+- [x] Traitements A et B UK-DALE en Spark, validés sur FLAC synthétiques (63 tests)
+- [x] UK-DALE : exécution et comparaison sur le vrai fichier FLAC
+- [x] Tableau des résultats UK-DALE complété dans `docs/J3_rapport.tex`

@@ -129,3 +129,29 @@ Versions avec lesquelles les 71 tests ont été exécutés : Python 3.13, pandas
 | Exemples numériques du guide (§8 : √10 et 660 W ; §9 : moyenne 64) | `tests/` | fait |
 | Valeurs vérifiées sur les **vrais** fichiers | tableau de la section 7 | **à faire** : lancer les scripts et comparer |
 | Versions effectivement validées figées (§6, §11) | `requirements.txt` | versions figées ; `pip freeze` final à ajouter |
+
+
+## 10. Règles de la version Spark (J3)
+
+La version Spark applique exactement les règles des sections 1 à 4. Les points suivants précisent ce que
+Spark demande de fixer explicitement pour que les résultats restent équivalents.
+
+| Règle | Application en Spark |
+|---|---|
+| Fuseau | Session en UTC : les horodatages du CSV n'ont pas de fuseau et sont utilisés tels quels (section 2) |
+| Valeur illisible ou vide | ANSI désactivé : `cast("double")` donne NULL au lieu d'une erreur ; NaN ramené à NULL ; la ligne reste comptée dans `n` |
+| Horodatage illisible | `spark.sql.legacy.timeParserPolicy = CORRECTED` : NULL, ligne écartée et comptée dans `rows_bad_timestamp` |
+| Écart-type | `stddev_pop` (diviseur n), jamais `stddev` (diviseur n-1) |
+| Fenêtre MetroPT-3 | `floor(unix_timestamp / 300) * 300`, borne basse incluse |
+| Fenêtre UK-DALE | `sample_idx DIV 16000`, numérotée depuis le début de chaque fichier ; blocs de décodage alignés sur les fenêtres |
+| Calibration | Appliquée dans Spark avant les carrés et les produits (tension en V, courant en A) ; `phase_difference` non appliquée |
+| Traitement B | Grille complète par jointure externe avec `sequence(min, max)` ; historique en nombre de fenêtres de la grille (jamais en nombre de lignes) ; `lag` pour la variation ; somme glissante sur les h fenêtres strictement antérieures |
+| Plusieurs fichiers UK-DALE | Chaque fichier est une série indépendante (partition par fichier) ; fenêtres à cheval sur deux fichiers non gérées |
+| AQE | Désactivé par défaut, pour que `spark.sql.shuffle.partitions` ait un effet mesurable en J4 |
+| Comparaison | `compare_results` de `src/common.py`, inchangé ; tolérance `1e-9 + 1e-9 |r|`, `r` = référence Python |
+
+Limites propres à Spark :
+
+- le journal détaillé `excluded_values` (ligne par ligne) n'est pas reproduit : seuls les totaux le sont ;
+- le traitement B utilise une fonction de fenêtre non partitionnée pour une série unique (MetroPT-3) ;
+- l'ordre de sommation des flottants diffère de pandas et NumPy : écarts de l'ordre de 1e-14, très en dessous de la tolérance.
