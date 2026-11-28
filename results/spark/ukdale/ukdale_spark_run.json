@@ -12,8 +12,8 @@
   },
   "preaggregate": false,
   "timings_local": {
-    "traitement_A_s": 66.871,
-    "traitement_B_s": 5.559
+    "traitement_A_s": 64.26,
+    "traitement_B_s": 5.726
   },
   "note": "durées indicatives (machine locale) ; les benchmarks sont l'objet de J4"
 }

@@ -27,7 +27,8 @@ from pyspark.sql import functions as F
 from .common import RESULTS_DIR
 from .datamining_spark import metropt3_datamining_spark
 from .metropt3_reference import ANALOG_VARS, BINARY_VARS, TS_COL, TS_FORMATS, detect_ts_format
-from .spark_common import TS_OUT_FORMAT, get_spark, spark_conf_snapshot, spark_path, to_pandas
+from .spark_common import (
+    TS_OUT_FORMAT, get_spark, run_diagnostics, spark_conf_snapshot, spark_path, to_pandas, write_diagnostics)
 
 WINDOW_SECONDS = 300  # 5 minutes
 

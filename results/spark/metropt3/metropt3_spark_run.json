@@ -11,8 +11,8 @@
     "defaultParallelism": 16
   },
   "timings_local": {
-    "traitement_A_s": 25.603,
-    "traitement_B_s": 10.811
+    "traitement_A_s": 21.589,
+    "traitement_B_s": 10.415
   },
   "note": "durées indicatives (machine locale) ; les benchmarks sont l'objet de J4"
 }
