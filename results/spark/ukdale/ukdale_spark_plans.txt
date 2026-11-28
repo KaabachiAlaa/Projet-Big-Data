@@ -1,0 +1,455 @@
+===== traitement_A =====
+== Physical Plan ==
+InMemoryTableScan (1)
+   +- InMemoryRelation (2)
+         +- * Sort (17)
+            +- Exchange (16)
+               +- * Project (15)
+                  +- * Project (14)
+                     +- * BroadcastHashJoin Inner BuildRight (13)
+                        :- * HashAggregate (10)
+                        :  +- Exchange (9)
+                        :     +- * HashAggregate (8)
+                        :        +- * Project (7)
+                        :           +- * Filter (6)
+                        :              +- MapInPandas (5)
+                        :                 +- Exchange (4)
+                        :                    +- LocalTableScan (3)
+                        +- BroadcastExchange (12)
+                           +- LocalTableScan (11)
+
+
+(1) InMemoryTableScan
+Output [9]: [file#24, window_index#9L, window_start_s#26, window_start_utc#38, n_samples#10L, is_complete#27, i_rms#28, u_rms#29, p_mean#30]
+Arguments: [file#24, window_index#9L, window_start_s#26, window_start_utc#38, n_samples#10L, is_complete#27, i_rms#28, u_rms#29, p_mean#30]
+
+(2) InMemoryRelation
+Arguments: [file#24, window_index#9L, window_start_s#26, window_start_utc#38, n_samples#10L, is_complete#27, i_rms#28, u_rms#29, p_mean#30], StorageLevel(disk, memory, deserialized, 1 replicas), [file#24 ASC NULLS FIRST, window_index#9L ASC NULLS FIRST]
+
+(3) LocalTableScan
+Output [4]: [file_id#0L, path#1, start#2L, frames#3L]
+Arguments: [file_id#0L, path#1, start#2L, frames#3L]
+
+(4) Exchange
+Input [4]: [file_id#0L, path#1, start#2L, frames#3L]
+Arguments: RoundRobinPartitioning(32), REPARTITION_BY_NUM, [plan_id=56]
+
+(5) MapInPandas
+Input [4]: [file_id#0L, path#1, start#2L, frames#3L]
+Arguments: decode(file_id#0L, path#1, start#2L, frames#3L)#4, [file_id#5, sample_idx#6L, u_raw#7, i_raw#8], false
+
+(6) Filter [codegen id : 1]
+Input [4]: [file_id#5, sample_idx#6L, u_raw#7, i_raw#8]
+Condition : isnotnull(file_id#5)
+
+(7) Project [codegen id : 1]
+Output [4]: [file_id#5, u_raw#7, i_raw#8, (sample_idx#6L div 16000) AS window_index#9L]
+Input [4]: [file_id#5, sample_idx#6L, u_raw#7, i_raw#8]
+
+(8) HashAggregate [codegen id : 1]
+Input [4]: [file_id#5, u_raw#7, i_raw#8, window_index#9L]
+Keys [2]: [file_id#5, window_index#9L]
+Functions [4]: [partial_count(1), partial_sum(((cast(i_raw#8 as double) * 4.9224284384E-8) * (cast(i_raw#8 as double) * 4.9224284384E-8))), partial_sum(((cast(u_raw#7 as double) * 1.90101491444E-7) * (cast(u_raw#7 as double) * 1.90101491444E-7))), partial_sum(((cast(u_raw#7 as double) * 1.90101491444E-7) * (cast(i_raw#8 as double) * 4.9224284384E-8)))]
+Aggregate Attributes [4]: [count#39L, sum#40, sum#41, sum#42]
+Results [6]: [file_id#5, window_index#9L, count#43L, sum#44, sum#45, sum#46]
+
+(9) Exchange
+Input [6]: [file_id#5, window_index#9L, count#43L, sum#44, sum#45, sum#46]
+Arguments: hashpartitioning(file_id#5, window_index#9L, 16), ENSURE_REQUIREMENTS, [plan_id=84]
+
+(10) HashAggregate [codegen id : 2]
+Input [6]: [file_id#5, window_index#9L, count#43L, sum#44, sum#45, sum#46]
+Keys [2]: [file_id#5, window_index#9L]
+Functions [4]: [count(1), sum(((cast(i_raw#8 as double) * 4.9224284384E-8) * (cast(i_raw#8 as double) * 4.9224284384E-8))), sum(((cast(u_raw#7 as double) * 1.90101491444E-7) * (cast(u_raw#7 as double) * 1.90101491444E-7))), sum(((cast(u_raw#7 as double) * 1.90101491444E-7) * (cast(i_raw#8 as double) * 4.9224284384E-8)))]
+Aggregate Attributes [4]: [count(1)#19L, sum(((cast(i_raw#8 as double) * 4.9224284384E-8) * (cast(i_raw#8 as double) * 4.9224284384E-8)))#20, sum(((cast(u_raw#7 as double) * 1.90101491444E-7) * (cast(u_raw#7 as double) * 1.90101491444E-7)))#21, sum(((cast(u_raw#7 as double) * 1.90101491444E-7) * (cast(i_raw#8 as double) * 4.9224284384E-8)))#22]
+Results [6]: [file_id#5, window_index#9L, count(1)#19L AS n_samples#10L, sum(((cast(i_raw#8 as double) * 4.9224284384E-8) * (cast(i_raw#8 as double) * 4.9224284384E-8)))#20 AS sum_i2#11, sum(((cast(u_raw#7 as double) * 1.90101491444E-7) * (cast(u_raw#7 as double) * 1.90101491444E-7)))#21 AS sum_u2#12, sum(((cast(u_raw#7 as double) * 1.90101491444E-7) * (cast(i_raw#8 as double) * 4.9224284384E-8)))#22 AS sum_ui#13]
+
+(11) LocalTableScan
+Output [3]: [file_id#23L, file#24, start_unix#25L]
+Arguments: [file_id#23L, file#24, start_unix#25L]
+
+(12) BroadcastExchange
+Input [3]: [file_id#23L, file#24, start_unix#25L]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, true]),false), [plan_id=70]
+
+(13) BroadcastHashJoin [codegen id : 2]
+Left keys [1]: [cast(file_id#5 as bigint)]
+Right keys [1]: [file_id#23L]
+Join type: Inner
+Join condition: None
+
+(14) Project [codegen id : 2]
+Output [9]: [window_index#9L, n_samples#10L, file#24, start_unix#25L, (cast(window_index#9L as double) * 1.0) AS window_start_s#26, (n_samples#10L = 16000) AS is_complete#27, SQRT((sum_i2#11 / cast(n_samples#10L as double))) AS i_rms#28, SQRT((sum_u2#12 / cast(n_samples#10L as double))) AS u_rms#29, (sum_ui#13 / cast(n_samples#10L as double)) AS p_mean#30]
+Input [9]: [file_id#5, window_index#9L, n_samples#10L, sum_i2#11, sum_u2#12, sum_ui#13, file_id#23L, file#24, start_unix#25L]
+
+(15) Project [codegen id : 2]
+Output [9]: [file#24, window_index#9L, window_start_s#26, date_format(timestamp_seconds((cast(start_unix#25L as double) + window_start_s#26)), yyyy-MM-dd HH:mm:ss, Some(UTC)) AS window_start_utc#38, n_samples#10L, is_complete#27, i_rms#28, u_rms#29, p_mean#30]
+Input [9]: [window_index#9L, n_samples#10L, file#24, start_unix#25L, window_start_s#26, is_complete#27, i_rms#28, u_rms#29, p_mean#30]
+
+(16) Exchange
+Input [9]: [file#24, window_index#9L, window_start_s#26, window_start_utc#38, n_samples#10L, is_complete#27, i_rms#28, u_rms#29, p_mean#30]
+Arguments: rangepartitioning(file#24 ASC NULLS FIRST, window_index#9L ASC NULLS FIRST, 16), ENSURE_REQUIREMENTS, [plan_id=92]
+
+(17) Sort [codegen id : 3]
+Input [9]: [file#24, window_index#9L, window_start_s#26, window_start_utc#38, n_samples#10L, is_complete#27, i_rms#28, u_rms#29, p_mean#30]
+Arguments: [file#24 ASC NULLS FIRST, window_index#9L ASC NULLS FIRST], true, 0
+
+
+
+===== traitement_B =====
+== Physical Plan ==
+* Sort (60)
++- Exchange (59)
+   +- * Project (58)
+      +- * BroadcastHashJoin LeftOuter BuildRight (57)
+         :- * Project (49)
+         :  +- * Project (48)
+         :     +- Window (47)
+         :        +- * Project (46)
+         :           +- * Project (45)
+         :              +- Window (44)
+         :                 +- * Project (43)
+         :                    +- Window (42)
+         :                       +- * Project (41)
+         :                          +- * Project (40)
+         :                             +- Window (39)
+         :                                +- * Project (38)
+         :                                   +- Window (37)
+         :                                      +- * Project (36)
+         :                                         +- * Project (35)
+         :                                            +- Window (34)
+         :                                               +- * Project (33)
+         :                                                  +- Window (32)
+         :                                                     +- * Project (31)
+         :                                                        +- Window (30)
+         :                                                           +- * Sort (29)
+         :                                                              +- * Project (28)
+         :                                                                 +- * Project (27)
+         :                                                                    +- * BroadcastHashJoin LeftOuter BuildRight (26)
+         :                                                                       :- * Generate (21)
+         :                                                                       :  +- * HashAggregate (20)
+         :                                                                       :     +- Exchange (19)
+         :                                                                       :        +- * SortAggregate (18)
+         :                                                                       :           +- InMemoryTableScan (1)
+         :                                                                       :                 +- InMemoryRelation (2)
+         :                                                                       :                       +- * Sort (17)
+         :                                                                       :                          +- Exchange (16)
+         :                                                                       :                             +- * Project (15)
+         :                                                                       :                                +- * Project (14)
+         :                                                                       :                                   +- * BroadcastHashJoin Inner BuildRight (13)
+         :                                                                       :                                      :- * HashAggregate (10)
+         :                                                                       :                                      :  +- Exchange (9)
+         :                                                                       :                                      :     +- * HashAggregate (8)
+         :                                                                       :                                      :        +- * Project (7)
+         :                                                                       :                                      :           +- * Filter (6)
+         :                                                                       :                                      :              +- MapInPandas (5)
+         :                                                                       :                                      :                 +- Exchange (4)
+         :                                                                       :                                      :                    +- LocalTableScan (3)
+         :                                                                       :                                      +- BroadcastExchange (12)
+         :                                                                       :                                         +- LocalTableScan (11)
+         :                                                                       +- BroadcastExchange (25)
+         :                                                                          +- * Filter (24)
+         :                                                                             +- InMemoryTableScan (22)
+         :                                                                                   +- InMemoryRelation (23)
+         :                                                                                         +- * Sort (17)
+         :                                                                                            +- Exchange (16)
+         :                                                                                               +- * Project (15)
+         :                                                                                                  +- * Project (14)
+         :                                                                                                     +- * BroadcastHashJoin Inner BuildRight (13)
+         :                                                                                                        :- * HashAggregate (10)
+         :                                                                                                        :  +- Exchange (9)
+         :                                                                                                        :     +- * HashAggregate (8)
+         :                                                                                                        :        +- * Project (7)
+         :                                                                                                        :           +- * Filter (6)
+         :                                                                                                        :              +- MapInPandas (5)
+         :                                                                                                        :                 +- Exchange (4)
+         :                                                                                                        :                    +- LocalTableScan (3)
+         :                                                                                                        +- BroadcastExchange (12)
+         :                                                                                                           +- LocalTableScan (11)
+         +- BroadcastExchange (56)
+            +- * HashAggregate (55)
+               +- Exchange (54)
+                  +- * SortAggregate (53)
+                     +- * Filter (52)
+                        +- InMemoryTableScan (50)
+                              +- InMemoryRelation (51)
+                                    +- * Sort (17)
+                                       +- Exchange (16)
+                                          +- * Project (15)
+                                             +- * Project (14)
+                                                +- * BroadcastHashJoin Inner BuildRight (13)
+                                                   :- * HashAggregate (10)
+                                                   :  +- Exchange (9)
+                                                   :     +- * HashAggregate (8)
+                                                   :        +- * Project (7)
+                                                   :           +- * Filter (6)
+                                                   :              +- MapInPandas (5)
+                                                   :                 +- Exchange (4)
+                                                   :                    +- LocalTableScan (3)
+                                                   +- BroadcastExchange (12)
+                                                      +- LocalTableScan (11)
+
+
+(1) InMemoryTableScan
+Output [2]: [file#24, window_index#9L]
+Arguments: [file#24, window_index#9L]
+
+(2) InMemoryRelation
+Arguments: [file#24, window_index#9L, window_start_s#26, window_start_utc#38, n_samples#10L, is_complete#27, i_rms#28, u_rms#29, p_mean#30], StorageLevel(disk, memory, deserialized, 1 replicas), [file#24 ASC NULLS FIRST, window_index#9L ASC NULLS FIRST]
+
+(3) LocalTableScan
+Output [4]: [file_id#0L, path#1, start#2L, frames#3L]
+Arguments: [file_id#0L, path#1, start#2L, frames#3L]
+
+(4) Exchange
+Input [4]: [file_id#0L, path#1, start#2L, frames#3L]
+Arguments: RoundRobinPartitioning(32), REPARTITION_BY_NUM, [plan_id=56]
+
+(5) MapInPandas
+Input [4]: [file_id#0L, path#1, start#2L, frames#3L]
+Arguments: decode(file_id#0L, path#1, start#2L, frames#3L)#4, [file_id#5, sample_idx#6L, u_raw#7, i_raw#8], false
+
+(6) Filter [codegen id : 1]
+Input [4]: [file_id#5, sample_idx#6L, u_raw#7, i_raw#8]
+Condition : isnotnull(file_id#5)
+
+(7) Project [codegen id : 1]
+Output [4]: [file_id#5, u_raw#7, i_raw#8, (sample_idx#6L div 16000) AS window_index#9L]
+Input [4]: [file_id#5, sample_idx#6L, u_raw#7, i_raw#8]
+
+(8) HashAggregate [codegen id : 1]
+Input [4]: [file_id#5, u_raw#7, i_raw#8, window_index#9L]
+Keys [2]: [file_id#5, window_index#9L]
+Functions [4]: [partial_count(1), partial_sum(((cast(i_raw#8 as double) * 4.9224284384E-8) * (cast(i_raw#8 as double) * 4.9224284384E-8))), partial_sum(((cast(u_raw#7 as double) * 1.90101491444E-7) * (cast(u_raw#7 as double) * 1.90101491444E-7))), partial_sum(((cast(u_raw#7 as double) * 1.90101491444E-7) * (cast(i_raw#8 as double) * 4.9224284384E-8)))]
+Aggregate Attributes [4]: [count#39L, sum#40, sum#41, sum#42]
+Results [6]: [file_id#5, window_index#9L, count#43L, sum#44, sum#45, sum#46]
+
+(9) Exchange
+Input [6]: [file_id#5, window_index#9L, count#43L, sum#44, sum#45, sum#46]
+Arguments: hashpartitioning(file_id#5, window_index#9L, 16), ENSURE_REQUIREMENTS, [plan_id=84]
+
+(10) HashAggregate [codegen id : 2]
+Input [6]: [file_id#5, window_index#9L, count#43L, sum#44, sum#45, sum#46]
+Keys [2]: [file_id#5, window_index#9L]
+Functions [4]: [count(1), sum(((cast(i_raw#8 as double) * 4.9224284384E-8) * (cast(i_raw#8 as double) * 4.9224284384E-8))), sum(((cast(u_raw#7 as double) * 1.90101491444E-7) * (cast(u_raw#7 as double) * 1.90101491444E-7))), sum(((cast(u_raw#7 as double) * 1.90101491444E-7) * (cast(i_raw#8 as double) * 4.9224284384E-8)))]
+Aggregate Attributes [4]: [count(1)#19L, sum(((cast(i_raw#8 as double) * 4.9224284384E-8) * (cast(i_raw#8 as double) * 4.9224284384E-8)))#20, sum(((cast(u_raw#7 as double) * 1.90101491444E-7) * (cast(u_raw#7 as double) * 1.90101491444E-7)))#21, sum(((cast(u_raw#7 as double) * 1.90101491444E-7) * (cast(i_raw#8 as double) * 4.9224284384E-8)))#22]
+Results [6]: [file_id#5, window_index#9L, count(1)#19L AS n_samples#10L, sum(((cast(i_raw#8 as double) * 4.9224284384E-8) * (cast(i_raw#8 as double) * 4.9224284384E-8)))#20 AS sum_i2#11, sum(((cast(u_raw#7 as double) * 1.90101491444E-7) * (cast(u_raw#7 as double) * 1.90101491444E-7)))#21 AS sum_u2#12, sum(((cast(u_raw#7 as double) * 1.90101491444E-7) * (cast(i_raw#8 as double) * 4.9224284384E-8)))#22 AS sum_ui#13]
+
+(11) LocalTableScan
+Output [3]: [file_id#23L, file#24, start_unix#25L]
+Arguments: [file_id#23L, file#24, start_unix#25L]
+
+(12) BroadcastExchange
+Input [3]: [file_id#23L, file#24, start_unix#25L]
+Arguments: HashedRelationBroadcastMode(List(input[0, bigint, true]),false), [plan_id=70]
+
+(13) BroadcastHashJoin [codegen id : 2]
+Left keys [1]: [cast(file_id#5 as bigint)]
+Right keys [1]: [file_id#23L]
+Join type: Inner
+Join condition: None
+
+(14) Project [codegen id : 2]
+Output [9]: [window_index#9L, n_samples#10L, file#24, start_unix#25L, (cast(window_index#9L as double) * 1.0) AS window_start_s#26, (n_samples#10L = 16000) AS is_complete#27, SQRT((sum_i2#11 / cast(n_samples#10L as double))) AS i_rms#28, SQRT((sum_u2#12 / cast(n_samples#10L as double))) AS u_rms#29, (sum_ui#13 / cast(n_samples#10L as double)) AS p_mean#30]
+Input [9]: [file_id#5, window_index#9L, n_samples#10L, sum_i2#11, sum_u2#12, sum_ui#13, file_id#23L, file#24, start_unix#25L]
+
+(15) Project [codegen id : 2]
+Output [9]: [file#24, window_index#9L, window_start_s#26, date_format(timestamp_seconds((cast(start_unix#25L as double) + window_start_s#26)), yyyy-MM-dd HH:mm:ss, Some(UTC)) AS window_start_utc#38, n_samples#10L, is_complete#27, i_rms#28, u_rms#29, p_mean#30]
+Input [9]: [window_index#9L, n_samples#10L, file#24, start_unix#25L, window_start_s#26, is_complete#27, i_rms#28, u_rms#29, p_mean#30]
+
+(16) Exchange
+Input [9]: [file#24, window_index#9L, window_start_s#26, window_start_utc#38, n_samples#10L, is_complete#27, i_rms#28, u_rms#29, p_mean#30]
+Arguments: rangepartitioning(file#24 ASC NULLS FIRST, window_index#9L ASC NULLS FIRST, 16), ENSURE_REQUIREMENTS, [plan_id=92]
+
+(17) Sort [codegen id : 3]
+Input [9]: [file#24, window_index#9L, window_start_s#26, window_start_utc#38, n_samples#10L, is_complete#27, i_rms#28, u_rms#29, p_mean#30]
+Arguments: [file#24 ASC NULLS FIRST, window_index#9L ASC NULLS FIRST], true, 0
+
+(18) SortAggregate [codegen id : 1]
+Input [2]: [file#24, window_index#9L]
+Keys [1]: [file#24]
+Functions [2]: [partial_min(window_index#9L), partial_max(window_index#9L)]
+Aggregate Attributes [2]: [min#1392L, max#1393L]
+Results [3]: [file#24, min#1394L, max#1395L]
+
+(19) Exchange
+Input [3]: [file#24, min#1394L, max#1395L]
+Arguments: hashpartitioning(file#24, 16), ENSURE_REQUIREMENTS, [plan_id=436]
+
+(20) HashAggregate [codegen id : 3]
+Input [3]: [file#24, min#1394L, max#1395L]
+Keys [1]: [file#24]
+Functions [2]: [min(window_index#9L), max(window_index#9L)]
+Aggregate Attributes [2]: [min(window_index#9L)#876L, max(window_index#9L)#877L]
+Results [3]: [file#24, min(window_index#9L)#876L AS _lo#865L, max(window_index#9L)#877L AS _hi#866L]
+
+(21) Generate [codegen id : 3]
+Input [3]: [file#24, _lo#865L, _hi#866L]
+Arguments: explode(sequence(_lo#865L, _hi#866L, None, Some(UTC))), [file#24], false, [window_index#879L]
+
+(22) InMemoryTableScan
+Output [7]: [file#894, window_index#888L, n_samples#889L, is_complete#897, i_rms#898, u_rms#899, p_mean#900]
+Arguments: [file#894, window_index#888L, n_samples#889L, is_complete#897, i_rms#898, u_rms#899, p_mean#900], [isnotnull(file#894), isnotnull(window_index#888L)]
+
+(23) InMemoryRelation
+Arguments: [file#894, window_index#888L, window_start_s#896, window_start_utc#901, n_samples#889L, is_complete#897, i_rms#898, u_rms#899, p_mean#900], StorageLevel(disk, memory, deserialized, 1 replicas), [file#894 ASC NULLS FIRST, window_index#888L ASC NULLS FIRST]
+
+(24) Filter [codegen id : 2]
+Input [7]: [file#894, window_index#888L, n_samples#889L, is_complete#897, i_rms#898, u_rms#899, p_mean#900]
+Condition : (isnotnull(file#894) AND isnotnull(window_index#888L))
+
+(25) BroadcastExchange
+Input [7]: [file#894, window_index#888L, n_samples#889L, is_complete#897, i_rms#898, u_rms#899, p_mean#900]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, false], input[1, bigint, false]),false), [plan_id=443]
+
+(26) BroadcastHashJoin [codegen id : 3]
+Left keys [2]: [file#24, window_index#879L]
+Right keys [2]: [file#894, window_index#888L]
+Join type: LeftOuter
+Join condition: None
+
+(27) Project [codegen id : 3]
+Output [8]: [file#24, window_index#879L, coalesce(n_samples#889L, 0) AS n_samples#903L, is_complete#897, i_rms#898, u_rms#899, p_mean#900, isnull(n_samples#889L) AS is_missing_window#902]
+Input [9]: [file#24, window_index#879L, file#894, window_index#888L, n_samples#889L, is_complete#897, i_rms#898, u_rms#899, p_mean#900]
+
+(28) Project [codegen id : 3]
+Output [9]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#898, u_rms#899, p_mean#900, is_missing_window#902, NOT is_missing_window#902 AS _w0#905]
+Input [8]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#898, u_rms#899, p_mean#900, is_missing_window#902]
+
+(29) Sort [codegen id : 3]
+Input [9]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#898, u_rms#899, p_mean#900, is_missing_window#902, _w0#905]
+Arguments: [file#24 ASC NULLS FIRST, window_index#879L ASC NULLS FIRST], false, 0
+
+(30) Window
+Input [9]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#898, u_rms#899, p_mean#900, is_missing_window#902, _w0#905]
+Arguments: [lag(_w0#905, -1, false) windowspecdefinition(file#24, window_index#879L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS _we0#906], [file#24], [window_index#879L ASC NULLS FIRST]
+
+(31) Project [codegen id : 4]
+Output [9]: [file#24, window_index#879L, n_samples#903L, is_complete#897, CASE WHEN isnan(i_rms#898) THEN null ELSE i_rms#898 END AS i_rms#907, u_rms#899, p_mean#900, is_missing_window#902, NOT _we0#906 AS prev_window_missing#904]
+Input [10]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#898, u_rms#899, p_mean#900, is_missing_window#902, _w0#905, _we0#906]
+
+(32) Window
+Input [9]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#899, p_mean#900, is_missing_window#902, prev_window_missing#904]
+Arguments: [lag(i_rms#907, -1, null) windowspecdefinition(file#24, window_index#879L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS _we0#909], [file#24], [window_index#879L ASC NULLS FIRST]
+
+(33) Project [codegen id : 5]
+Output [12]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#899, p_mean#900, is_missing_window#902, prev_window_missing#904, (i_rms#907 - _we0#909) AS i_rms_variation#908, CASE WHEN isnotnull(i_rms#907) THEN cast(n_samples#903L as double) ELSE 0.0 END AS _w0#914, (coalesce(i_rms#907, 0.0) * CASE WHEN isnotnull(i_rms#907) THEN cast(n_samples#903L as double) ELSE 0.0 END) AS _w1#915]
+Input [10]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#899, p_mean#900, is_missing_window#902, prev_window_missing#904, _we0#909]
+
+(34) Window
+Input [12]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#899, p_mean#900, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, _w0#914, _w1#915]
+Arguments: [sum(_w0#914) windowspecdefinition(file#24, window_index#879L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -300, -1)) AS _we0#916, sum(_w1#915) windowspecdefinition(file#24, window_index#879L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -300, -1)) AS _we1#917, sum(_w0#914) windowspecdefinition(file#24, window_index#879L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -300, -1)) AS _we2#918], [file#24], [window_index#879L ASC NULLS FIRST]
+
+(35) Project [codegen id : 6]
+Output [11]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#899, p_mean#900, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, CASE WHEN (coalesce(_we0#916, 0.0) > 0.0) THEN (coalesce(_we1#917, 0.0) / coalesce(_we2#918, 0.0)) END AS i_rms_hist_mean#910]
+Input [15]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#899, p_mean#900, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, _w0#914, _w1#915, _we0#916, _we1#917, _we2#918]
+
+(36) Project [codegen id : 6]
+Output [12]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, CASE WHEN isnan(u_rms#899) THEN null ELSE u_rms#899 END AS u_rms#920, p_mean#900, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910, (i_rms#907 - i_rms_hist_mean#910) AS i_rms_vs_hist#919]
+Input [11]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#899, p_mean#900, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910]
+
+(37) Window
+Input [12]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#920, p_mean#900, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910, i_rms_vs_hist#919]
+Arguments: [lag(u_rms#920, -1, null) windowspecdefinition(file#24, window_index#879L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS _we0#922], [file#24], [window_index#879L ASC NULLS FIRST]
+
+(38) Project [codegen id : 7]
+Output [15]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#920, p_mean#900, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910, i_rms_vs_hist#919, (u_rms#920 - _we0#922) AS u_rms_variation#921, CASE WHEN isnotnull(u_rms#920) THEN cast(n_samples#903L as double) ELSE 0.0 END AS _w0#927, (coalesce(u_rms#920, 0.0) * CASE WHEN isnotnull(u_rms#920) THEN cast(n_samples#903L as double) ELSE 0.0 END) AS _w1#928]
+Input [13]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#920, p_mean#900, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910, i_rms_vs_hist#919, _we0#922]
+
+(39) Window
+Input [15]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#920, p_mean#900, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910, i_rms_vs_hist#919, u_rms_variation#921, _w0#927, _w1#928]
+Arguments: [sum(_w0#927) windowspecdefinition(file#24, window_index#879L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -300, -1)) AS _we0#929, sum(_w1#928) windowspecdefinition(file#24, window_index#879L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -300, -1)) AS _we1#930, sum(_w0#927) windowspecdefinition(file#24, window_index#879L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -300, -1)) AS _we2#931], [file#24], [window_index#879L ASC NULLS FIRST]
+
+(40) Project [codegen id : 8]
+Output [14]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#920, p_mean#900, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910, i_rms_vs_hist#919, u_rms_variation#921, CASE WHEN (coalesce(_we0#929, 0.0) > 0.0) THEN (coalesce(_we1#930, 0.0) / coalesce(_we2#931, 0.0)) END AS u_rms_hist_mean#923]
+Input [18]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#920, p_mean#900, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910, i_rms_vs_hist#919, u_rms_variation#921, _w0#927, _w1#928, _we0#929, _we1#930, _we2#931]
+
+(41) Project [codegen id : 8]
+Output [15]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#920, CASE WHEN isnan(p_mean#900) THEN null ELSE p_mean#900 END AS p_mean#933, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910, i_rms_vs_hist#919, u_rms_variation#921, u_rms_hist_mean#923, (u_rms#920 - u_rms_hist_mean#923) AS u_rms_vs_hist#932]
+Input [14]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#920, p_mean#900, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910, i_rms_vs_hist#919, u_rms_variation#921, u_rms_hist_mean#923]
+
+(42) Window
+Input [15]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#920, p_mean#933, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910, i_rms_vs_hist#919, u_rms_variation#921, u_rms_hist_mean#923, u_rms_vs_hist#932]
+Arguments: [lag(p_mean#933, -1, null) windowspecdefinition(file#24, window_index#879L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS _we0#935], [file#24], [window_index#879L ASC NULLS FIRST]
+
+(43) Project [codegen id : 9]
+Output [18]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#920, p_mean#933, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910, i_rms_vs_hist#919, u_rms_variation#921, u_rms_hist_mean#923, u_rms_vs_hist#932, (p_mean#933 - _we0#935) AS p_mean_variation#934, CASE WHEN isnotnull(p_mean#933) THEN cast(n_samples#903L as double) ELSE 0.0 END AS _w0#940, (coalesce(p_mean#933, 0.0) * CASE WHEN isnotnull(p_mean#933) THEN cast(n_samples#903L as double) ELSE 0.0 END) AS _w1#941]
+Input [16]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#920, p_mean#933, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910, i_rms_vs_hist#919, u_rms_variation#921, u_rms_hist_mean#923, u_rms_vs_hist#932, _we0#935]
+
+(44) Window
+Input [18]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#920, p_mean#933, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910, i_rms_vs_hist#919, u_rms_variation#921, u_rms_hist_mean#923, u_rms_vs_hist#932, p_mean_variation#934, _w0#940, _w1#941]
+Arguments: [sum(_w0#940) windowspecdefinition(file#24, window_index#879L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -300, -1)) AS _we0#942, sum(_w1#941) windowspecdefinition(file#24, window_index#879L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -300, -1)) AS _we1#943, sum(_w0#940) windowspecdefinition(file#24, window_index#879L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -300, -1)) AS _we2#944], [file#24], [window_index#879L ASC NULLS FIRST]
+
+(45) Project [codegen id : 10]
+Output [17]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#920, p_mean#933, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910, i_rms_vs_hist#919, u_rms_variation#921, u_rms_hist_mean#923, u_rms_vs_hist#932, p_mean_variation#934, CASE WHEN (coalesce(_we0#942, 0.0) > 0.0) THEN (coalesce(_we1#943, 0.0) / coalesce(_we2#944, 0.0)) END AS p_mean_hist_mean#936]
+Input [21]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#920, p_mean#933, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910, i_rms_vs_hist#919, u_rms_variation#921, u_rms_hist_mean#923, u_rms_vs_hist#932, p_mean_variation#934, _w0#940, _w1#941, _we0#942, _we1#943, _we2#944]
+
+(46) Project [codegen id : 10]
+Output [19]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#920, p_mean#933, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910, i_rms_vs_hist#919, u_rms_variation#921, u_rms_hist_mean#923, u_rms_vs_hist#932, p_mean_variation#934, p_mean_hist_mean#936, (p_mean#933 - p_mean_hist_mean#936) AS p_mean_vs_hist#945, cast(NOT is_missing_window#902 as double) AS _w0#948]
+Input [17]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#920, p_mean#933, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910, i_rms_vs_hist#919, u_rms_variation#921, u_rms_hist_mean#923, u_rms_vs_hist#932, p_mean_variation#934, p_mean_hist_mean#936]
+
+(47) Window
+Input [19]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#920, p_mean#933, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910, i_rms_vs_hist#919, u_rms_variation#921, u_rms_hist_mean#923, u_rms_vs_hist#932, p_mean_variation#934, p_mean_hist_mean#936, p_mean_vs_hist#945, _w0#948]
+Arguments: [sum(_w0#948) windowspecdefinition(file#24, window_index#879L ASC NULLS FIRST, specifiedwindowframe(RowFrame, -300, -1)) AS _we0#949], [file#24], [window_index#879L ASC NULLS FIRST]
+
+(48) Project [codegen id : 13]
+Output [19]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#920, p_mean#933, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910, i_rms_vs_hist#919, u_rms_variation#921, u_rms_hist_mean#923, u_rms_vs_hist#932, p_mean_variation#934, p_mean_hist_mean#936, p_mean_vs_hist#945, cast(coalesce(_we0#949, 0.0) as bigint) AS hist_n_windows#946L]
+Input [20]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#920, p_mean#933, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910, i_rms_vs_hist#919, u_rms_variation#921, u_rms_hist_mean#923, u_rms_vs_hist#932, p_mean_variation#934, p_mean_hist_mean#936, p_mean_vs_hist#945, _w0#948, _we0#949]
+
+(49) Project [codegen id : 13]
+Output [21]: [file#24, window_index#879L, (cast(window_index#879L as double) * 1.0) AS window_start_s#951, n_samples#903L, is_complete#897, i_rms#907, u_rms#920, p_mean#933, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910, i_rms_vs_hist#919, u_rms_variation#921, u_rms_hist_mean#923, u_rms_vs_hist#932, p_mean_variation#934, p_mean_hist_mean#936, p_mean_vs_hist#945, hist_n_windows#946L, (hist_n_windows#946L = 300) AS hist_complete#950]
+Input [19]: [file#24, window_index#879L, n_samples#903L, is_complete#897, i_rms#907, u_rms#920, p_mean#933, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910, i_rms_vs_hist#919, u_rms_variation#921, u_rms_hist_mean#923, u_rms_vs_hist#932, p_mean_variation#934, p_mean_hist_mean#936, p_mean_vs_hist#945, hist_n_windows#946L]
+
+(50) InMemoryTableScan
+Output [4]: [file#977, window_index#971L, window_start_s#979, window_start_utc#984]
+Arguments: [file#977, window_index#971L, window_start_s#979, window_start_utc#984], [isnotnull(file#977)]
+
+(51) InMemoryRelation
+Arguments: [file#977, window_index#971L, window_start_s#979, window_start_utc#984, n_samples#972L, is_complete#980, i_rms#981, u_rms#982, p_mean#983], StorageLevel(disk, memory, deserialized, 1 replicas), [file#977 ASC NULLS FIRST, window_index#971L ASC NULLS FIRST]
+
+(52) Filter [codegen id : 11]
+Input [4]: [file#977, window_index#971L, window_start_s#979, window_start_utc#984]
+Condition : isnotnull(file#977)
+
+(53) SortAggregate [codegen id : 11]
+Input [4]: [file#977, window_index#971L, window_start_s#979, window_start_utc#984]
+Keys [1]: [file#977]
+Functions [1]: [partial_min_by((cast(unix_timestamp(window_start_utc#984, yyyy-MM-dd HH:mm:ss, Some(UTC), false) as double) - window_start_s#979), window_index#971L)]
+Aggregate Attributes [2]: [valueWithExtremumOrdering#1396, extremumOrdering#1397L]
+Results [3]: [file#977, valueWithExtremumOrdering#1398, extremumOrdering#1399L]
+
+(54) Exchange
+Input [3]: [file#977, valueWithExtremumOrdering#1398, extremumOrdering#1399L]
+Arguments: hashpartitioning(file#977, 16), ENSURE_REQUIREMENTS, [plan_id=489]
+
+(55) HashAggregate [codegen id : 12]
+Input [3]: [file#977, valueWithExtremumOrdering#1398, extremumOrdering#1399L]
+Keys [1]: [file#977]
+Functions [1]: [min_by((cast(unix_timestamp(window_start_utc#984, yyyy-MM-dd HH:mm:ss, Some(UTC), false) as double) - window_start_s#979), window_index#971L)]
+Aggregate Attributes [1]: [min_by((cast(unix_timestamp(window_start_utc#984, yyyy-MM-dd HH:mm:ss, Some(UTC), false) as double) - window_start_s#979), window_index#971L)#962]
+Results [2]: [file#977, min_by((cast(unix_timestamp(window_start_utc#984, yyyy-MM-dd HH:mm:ss, Some(UTC), false) as double) - window_start_s#979), window_index#971L)#962 AS _t0#952]
+
+(56) BroadcastExchange
+Input [2]: [file#977, _t0#952]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=493]
+
+(57) BroadcastHashJoin [codegen id : 13]
+Left keys [1]: [file#24]
+Right keys [1]: [file#977]
+Join type: LeftOuter
+Join condition: None
+
+(58) Project [codegen id : 13]
+Output [22]: [file#24, window_index#879L, window_start_s#951, date_format(timestamp_seconds((_t0#952 + window_start_s#951)), yyyy-MM-dd HH:mm:ss, Some(UTC)) AS window_start_utc#985, is_missing_window#902, n_samples#903L, coalesce(is_complete#897, false) AS is_complete#986, i_rms#907, u_rms#920, p_mean#933, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910, i_rms_vs_hist#919, u_rms_variation#921, u_rms_hist_mean#923, u_rms_vs_hist#932, p_mean_variation#934, p_mean_hist_mean#936, p_mean_vs_hist#945, hist_n_windows#946L, hist_complete#950]
+Input [23]: [file#24, window_index#879L, window_start_s#951, n_samples#903L, is_complete#897, i_rms#907, u_rms#920, p_mean#933, is_missing_window#902, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910, i_rms_vs_hist#919, u_rms_variation#921, u_rms_hist_mean#923, u_rms_vs_hist#932, p_mean_variation#934, p_mean_hist_mean#936, p_mean_vs_hist#945, hist_n_windows#946L, hist_complete#950, file#977, _t0#952]
+
+(59) Exchange
+Input [22]: [file#24, window_index#879L, window_start_s#951, window_start_utc#985, is_missing_window#902, n_samples#903L, is_complete#986, i_rms#907, u_rms#920, p_mean#933, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910, i_rms_vs_hist#919, u_rms_variation#921, u_rms_hist_mean#923, u_rms_vs_hist#932, p_mean_variation#934, p_mean_hist_mean#936, p_mean_vs_hist#945, hist_n_windows#946L, hist_complete#950]
+Arguments: rangepartitioning(file#24 ASC NULLS FIRST, window_index#879L ASC NULLS FIRST, 16), ENSURE_REQUIREMENTS, [plan_id=498]
+
+(60) Sort [codegen id : 14]
+Input [22]: [file#24, window_index#879L, window_start_s#951, window_start_utc#985, is_missing_window#902, n_samples#903L, is_complete#986, i_rms#907, u_rms#920, p_mean#933, prev_window_missing#904, i_rms_variation#908, i_rms_hist_mean#910, i_rms_vs_hist#919, u_rms_variation#921, u_rms_hist_mean#923, u_rms_vs_hist#932, p_mean_variation#934, p_mean_hist_mean#936, p_mean_vs_hist#945, hist_n_windows#946L, hist_complete#950]
+Arguments: [file#24 ASC NULLS FIRST, window_index#879L ASC NULLS FIRST], true, 0
+
+
+

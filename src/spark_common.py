@@ -96,3 +96,63 @@ def spark_conf_snapshot(spark) -> dict:
     snap["spark_version"] = spark.version
     snap["defaultParallelism"] = spark.sparkContext.defaultParallelism
     return snap
+
+
+def run_diagnostics(spark, dataframes: dict | None = None) -> dict:
+    """Journal exploitable d'une exécution (point de contrôle J3 du guide) : plans physiques, nombre d'échanges
+    (shuffles), partitions, et jobs / étapes / tâches réellement exécutés dans la session.
+
+    `dataframes` : {nom: DataFrame} dont on enregistre le plan « formatted ». À appeler après les actions,
+    avant `spark.stop()`. Les volumes d'octets échangés ne sont pas dans cette API : ils sont dans l'interface
+    Spark (port 4040) pendant l'exécution, ou dans l'API REST ; ils seront relevés en J4.
+    """
+    import contextlib
+    import io
+
+    plans, exchanges, partitions = {}, {}, {}
+    for name, df in (dataframes or {}).items():
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            df.explain(mode="formatted")
+        plans[name] = buf.getvalue()
+        exchanges[name] = plans[name].count("Exchange")
+        partitions[name] = df.rdd.getNumPartitions()
+
+    tracker = spark.sparkContext.statusTracker()
+    jobs, stages = [], {}
+    for jid in sorted(tracker.getJobIdsForGroup(None)):
+        info = tracker.getJobInfo(jid)
+        if info is None:
+            continue
+        jobs.append({"job_id": jid, "status": info.status, "stage_ids": list(info.stageIds)})
+        for sid in info.stageIds:
+            st = tracker.getStageInfo(sid)
+            if st is not None:
+                stages[sid] = {"stage_id": sid, "name": st.name, "tasks": st.numTasks,
+                               "completed_tasks": st.numCompletedTasks, "failed_tasks": st.numFailedTasks}
+    stage_list = [stages[k] for k in sorted(stages)]
+    return {
+        "shuffle_partitions_conf": spark.conf.get("spark.sql.shuffle.partitions"),
+        "aqe_enabled": spark.conf.get("spark.sql.adaptive.enabled"),
+        "default_parallelism": spark.sparkContext.defaultParallelism,
+        "jobs": len(jobs),
+        "stages": len(stage_list),
+        "tasks_total": sum(s["tasks"] for s in stage_list),
+        "tasks_failed": sum(s["failed_tasks"] for s in stage_list),
+        "exchanges_in_plan": exchanges,
+        "partitions_of_result": partitions,
+        "stage_details": stage_list,
+        "plans": plans,
+    }
+
+
+def write_diagnostics(diag: dict, outdir, prefix: str) -> None:
+    """Écrit <prefix>_spark_diagnostics.json (chiffres) et <prefix>_spark_plans.txt (plans lisibles)."""
+    import json
+
+    outdir = Path(outdir)
+    plans = diag.pop("plans", {})
+    (outdir / f"{prefix}_spark_diagnostics.json").write_text(
+        json.dumps(diag, indent=2, ensure_ascii=False), encoding="utf-8")
+    text = "".join(f"===== {n} =====\n{p}\n" for n, p in plans.items())
+    (outdir / f"{prefix}_spark_plans.txt").write_text(text, encoding="utf-8")

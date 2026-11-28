@@ -184,14 +184,21 @@ def main() -> None:
     )
     print(f"A : {len(pdf)} fenêtres -> {out / 'metropt3_features.csv'}  ({timings['traitement_A_s']} s)")
 
+    plans = {"traitement_A": feats}
     if not args.no_datamining:
         t1 = time.perf_counter()
-        dm = to_pandas(metropt3_datamining_spark(feats, args.history_minutes))
+        dm_df = metropt3_datamining_spark(feats, args.history_minutes)
+        plans["traitement_B"] = dm_df
+        dm = to_pandas(dm_df)
         timings["traitement_B_s"] = round(time.perf_counter() - t1, 3)
         dm.to_csv(out / "metropt3_datamining.csv", index=False, date_format="%Y-%m-%d %H:%M:%S")
         print(f"B : {len(dm)} fenêtres ({int(dm['is_missing_window'].sum())} manquantes) -> "
               f"{out / 'metropt3_datamining.csv'}  ({timings['traitement_B_s']} s)")
 
+    diag = run_diagnostics(spark, plans)
+    write_diagnostics(diag, out, "metropt3")
+    print(f"Journal : {diag['jobs']} jobs, {diag['stages']} étapes, {diag['tasks_total']} tâches "
+          f"-> {out / 'metropt3_spark_diagnostics.json'}")
     (out / "metropt3_spark_run.json").write_text(
         json.dumps({"spark": spark_conf_snapshot(spark), "timings_local": timings,
                     "note": "durées indicatives (machine locale) ; les benchmarks sont l'objet de J4"},

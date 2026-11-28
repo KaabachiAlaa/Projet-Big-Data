@@ -41,7 +41,7 @@ from pyspark.sql import functions as F
 
 from .common import RESULTS_DIR, UKDALE_SAMPLE_RATE, UKDALE_WINDOW_SIZE
 from .datamining_spark import ukdale_datamining_spark
-from .spark_common import get_spark, spark_conf_snapshot, to_pandas
+from .spark_common import get_spark, run_diagnostics, spark_conf_snapshot, to_pandas, write_diagnostics
 from .ukdale_reference import (
     CURRENT_CHANNEL,
     PLAUSIBLE_U_RMS,
@@ -281,17 +281,21 @@ def main() -> None:
     if not report["mapping_plausible"]:
         print(f"ATTENTION : U_rms global = {report['global_u_rms_v']:.1f} V, association des canaux à vérifier.")
 
+    plans = {"traitement_A": feats}
     if not args.no_datamining:
         t1 = time.perf_counter()
-        dm = to_pandas(
-            ukdale_datamining_spark(feats, args.history_minutes, ("file",)),
-            time_cols=(),
-        )
+        dm_df = ukdale_datamining_spark(feats, args.history_minutes, ("file",))
+        plans["traitement_B"] = dm_df
+        dm = to_pandas(dm_df, time_cols=())
         timings["traitement_B_s"] = round(time.perf_counter() - t1, 3)
         dm.drop(columns=[] if multi else ["file"]).to_csv(out / "ukdale_datamining.csv", index=False)
         print(f"B : {len(dm)} fenêtres ({int(dm['is_missing_window'].sum())} manquantes) -> "
               f"{out / 'ukdale_datamining.csv'}  ({timings['traitement_B_s']} s)")
 
+    diag = run_diagnostics(spark, plans)
+    write_diagnostics(diag, out, "ukdale")
+    print(f"Journal : {diag['jobs']} jobs, {diag['stages']} étapes, {diag['tasks_total']} tâches "
+          f"-> {out / 'ukdale_spark_diagnostics.json'}")
     (out / "ukdale_spark_run.json").write_text(
         json.dumps({"spark": spark_conf_snapshot(spark), "preaggregate": args.preaggregate,
                     "timings_local": timings,
