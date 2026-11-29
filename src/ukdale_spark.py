@@ -257,13 +257,15 @@ def main() -> None:
     ap.add_argument("--max-seconds", type=float, default=None, help="extrait : N premières secondes de chaque fichier")
     ap.add_argument("--history-minutes", type=float, default=5.0)
     ap.add_argument("--no-datamining", action="store_true")
+    ap.add_argument("--aqe", action="store_true", help="activer l'exécution adaptative (AQE) ; désactivée par défaut")
+    ap.add_argument("--keep-file", action="store_true", help="garder la colonne `file` même pour un seul fichier")
     args = ap.parse_args()
 
-    spark = get_spark(args.master, args.shuffle_partitions, args.driver_memory, "ukdale-j3")
+    spark = get_spark(args.master, args.shuffle_partitions, args.driver_memory, "ukdale-j3", aqe=args.aqe)
     cal = read_calibration(args.calibration)
     out = Path(args.outdir)
     out.mkdir(parents=True, exist_ok=True)
-    multi = len(args.input) > 1
+    multi = len(args.input) > 1 or args.keep_file
     timings: dict = {}
 
     t0 = time.perf_counter()

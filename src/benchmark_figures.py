@@ -3,6 +3,7 @@
 Produit dans results/benchmarks/ :
   summary.csv          médiane, minimum, maximum et nombre d'essais par configuration
   speedup.csv          speedup S(p) = T(1)/T(p), efficacité E(p) = S(p)/p et coût p*T, à (volume, P, W) fixés
+  q1_crossover.csv     meilleur Python et meilleur Spark par volume, rapport, Spark plus rapide ou non
   essais_echoues.csv   toute exécution en échec, en dépassement de délai ou hors équivalence
   fig_*.png            temps par volume, speedup/efficacité, effet de P, effet du nombre de tâches de lecture
 
@@ -23,11 +24,15 @@ KEYS = ["campaign", "dataset", "method", "size_s", "p", "P", "block_windows"]
 
 
 def summarize(runs: pd.DataFrame) -> pd.DataFrame:
-    ok = runs[(runs["status"] == "ok") & (runs["equivalence"] != "ECART")]
+    ok = runs[(runs["status"] == "ok") & (runs["equivalence"] != "ECART")].copy()
+    for c in ("shuffle_write_mb", "spill_mb"):
+        if c not in ok.columns:
+            ok[c] = float("nan")
     g = ok.groupby(KEYS, dropna=False)
     out = g.agg(n=("duration_s", "size"), median_s=("duration_s", "median"), min_s=("duration_s", "min"),
                 max_s=("duration_s", "max"), median_submit_s=("submit_duration_s", "median"),
                 median_rss_mb=("peak_rss_mb", "median"), median_tasks=("tasks_total", "median"),
+                median_shuffle_mb=("shuffle_write_mb", "median"), median_spill_mb=("spill_mb", "median"),
                 windows=("windows", "max")).reset_index()
     return out
 
@@ -120,7 +125,63 @@ def _plot(summary: pd.DataFrame, sp: pd.DataFrame, outdir: Path) -> list[str]:
         fig.savefig(outdir / "fig_effet_Q.png", dpi=160)
         plt.close(fig)
         made.append("fig_effet_Q.png")
+    # 5. Q1 : durée selon le volume (nombre de fichiers), B0 / B0 parallèle / Spark
+    v = summary[summary["campaign"] == "q1_files"].copy()
+    if not v.empty:
+        v["files"] = v["size_s"].replace(0, v["size_s"].max() if v["size_s"].max() else 0)
+        allfiles = int(v.loc[v["size_s"] == 0, "windows"].max() // 3600) if (v["size_s"] == 0).any() else None
+        if allfiles:
+            v.loc[v["size_s"] == 0, "files"] = allfiles
+        fig, ax = plt.subplots(figsize=(6.6, 4.2))
+        for (method, p), g in v.groupby(["method", "p"]):
+            g = g.sort_values("files")
+            lab = {"B0": "B0 Python (1 processus)", "B0par": f"B0 Python ({p} processus)",
+                   "spark": f"Spark local[{p}]"}[method]
+            ax.errorbar(g["files"], g["median_s"], yerr=[g["median_s"] - g["min_s"], g["max_s"] - g["median_s"]],
+                        marker="o", capsize=2, label=lab)
+        ax.set_xscale("log", base=2)
+        ax.set_yscale("log")
+        ax.set_xlabel("volume : fichiers FLAC d'une heure (environ 0,19 Go chacun)")
+        ax.set_ylabel("durée du traitement (s, médiane, min-max)")
+        ax.set_title("Q1 : durée selon le volume")
+        ax.legend()
+        ax.grid(alpha=0.3, which="both")
+        fig.tight_layout()
+        fig.savefig(outdir / "fig_Q1_volume.png", dpi=160)
+        plt.close(fig)
+        made.append("fig_Q1_volume.png")
+    # 6. Q2 : p x P à volume fixé : durée, mémoire, échanges
+    w = summary[(summary["campaign"] == "q2_files") & (summary["method"] == "spark")]
+    if not w.empty:
+        fig, axes = plt.subplots(1, 3, figsize=(11, 3.6))
+        for P, g in w.groupby("P"):
+            g = g.sort_values("p")
+            axes[0].plot(g["p"], g["median_s"], "o-", label=f"P={P}")
+            axes[1].plot(g["p"], g["median_rss_mb"], "o-", label=f"P={P}")
+            axes[2].plot(g["p"], g["median_shuffle_mb"], "o-", label=f"P={P}")
+        for a_, yl in zip(axes, ["durée (s)", "mémoire résidente max (Mo)", "octets écrits pour le shuffle (Mo)"]):
+            a_.set_xlabel("p (cœurs locaux)")
+            a_.set_ylabel(yl)
+            a_.grid(alpha=0.3)
+        axes[0].legend(fontsize=7)
+        fig.tight_layout()
+        fig.savefig(outdir / "fig_Q2_p_P.png", dpi=160)
+        plt.close(fig)
+        made.append("fig_Q2_p_P.png")
     return made
+
+
+def crossover(summary: pd.DataFrame) -> pd.DataFrame:
+    """Q1 : pour chaque volume, le plus rapide des Python (B0, B0par) et Spark ; rapport Spark / meilleur Python."""
+    v = summary[summary["campaign"] == "q1_files"]
+    if v.empty:
+        return pd.DataFrame()
+    py = v[v["method"].isin(["B0", "B0par"])].groupby("size_s")["median_s"].min().rename("best_python_s")
+    sp = v[v["method"] == "spark"].groupby("size_s")["median_s"].min().rename("best_spark_s")
+    out = pd.concat([py, sp], axis=1).dropna()
+    out["spark_over_python"] = out["best_spark_s"] / out["best_python_s"]
+    out["spark_faster"] = out["spark_over_python"] < 1
+    return out.reset_index()
 
 
 def main() -> None:
@@ -135,6 +196,9 @@ def main() -> None:
     sp.to_csv(d / "speedup.csv", index=False)
     failed = runs[(runs["status"] != "ok") | (runs["equivalence"] == "ECART")]
     failed.to_csv(d / "essais_echoues.csv", index=False)
+    co = crossover(summary)
+    if not co.empty:
+        co.to_csv(d / "q1_crossover.csv", index=False)
     made = _plot(summary, sp, d)
     print(f"{len(runs)} exécutions, {len(failed)} échec(s) ; tableaux : summary.csv, speedup.csv ; figures : {made}")
 

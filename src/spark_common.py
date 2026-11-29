@@ -132,6 +132,7 @@ def run_diagnostics(spark, dataframes: dict | None = None) -> dict:
                                "completed_tasks": st.numCompletedTasks, "failed_tasks": st.numFailedTasks}
     stage_list = [stages[k] for k in sorted(stages)]
     return {
+        "io_metrics": _rest_io_metrics(spark),
         "shuffle_partitions_conf": spark.conf.get("spark.sql.shuffle.partitions"),
         "aqe_enabled": spark.conf.get("spark.sql.adaptive.enabled"),
         "default_parallelism": spark.sparkContext.defaultParallelism,
@@ -156,3 +157,25 @@ def write_diagnostics(diag: dict, outdir, prefix: str) -> None:
         json.dumps(diag, indent=2, ensure_ascii=False), encoding="utf-8")
     text = "".join(f"===== {n} =====\n{p}\n" for n, p in plans.items())
     (outdir / f"{prefix}_spark_plans.txt").write_text(text, encoding="utf-8")
+
+
+def _rest_io_metrics(spark) -> dict | None:
+    """Octets lus, écrits, échangés (shuffle) et débordés sur disque, sommés sur toutes les étapes de la session.
+    Source : API REST de l'interface Spark (local, port 4040). None si l'interface est indisponible."""
+    import json
+    import urllib.request
+
+    try:
+        sc = spark.sparkContext
+        url = f"{sc.uiWebUrl}/api/v1/applications/{sc.applicationId}/stages?withSummaries=false"
+        with urllib.request.urlopen(url, timeout=10) as r:
+            stages = json.loads(r.read().decode("utf-8"))
+    except Exception:
+        return None
+    keys = {"input_bytes": "inputBytes", "output_bytes": "outputBytes", "shuffle_read_bytes": "shuffleReadBytes",
+            "shuffle_write_bytes": "shuffleWriteBytes", "spill_memory_bytes": "memoryBytesSpilled",
+            "spill_disk_bytes": "diskBytesSpilled"}
+    out = {k: int(sum(st.get(v, 0) for st in stages)) for k, v in keys.items()}
+    out["executor_run_s"] = round(sum(st.get("executorRunTime", 0) for st in stages) / 1000.0, 3)
+    out["stages_seen"] = len(stages)
+    return out

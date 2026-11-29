@@ -49,10 +49,14 @@ FULL = 0  # size_s == 0 : fichier entier
 warnings.filterwarnings("ignore", category=FutureWarning)
 
 COLUMNS = [
-    "run_id", "campaign", "dataset", "method", "size_s", "p", "P", "block_windows", "rep", "order",
+    "run_id", "campaign", "dataset", "method", "size_s", "offset", "p", "P", "block_windows", "rep", "order",
     "status", "equivalence", "duration_s", "submit_duration_s", "peak_rss_mb", "jobs", "stages", "tasks_total",
-    "tasks_failed", "windows", "started_at", "error",
+    "tasks_failed", "windows", "input_mb", "shuffle_read_mb", "shuffle_write_mb", "spill_mb", "executor_run_s",
+    "started_at", "error",
 ]
+
+# Dans les campagnes « ukdale_files », size_s est un NOMBRE DE FICHIERS FLAC (d'une heure chacun) et non des secondes.
+ALL_FILES = 0
 
 # Plans par campagne : valeurs par défaut, modifiables en ligne de commande.
 DEFAULTS = {
@@ -64,13 +68,25 @@ DEFAULTS = {
     "q_effect": dict(dataset="ukdale", sizes=[FULL], ps=[4], Ps=[16], ws=[10, 30, 60, 300, 900, 3600], reps=3),
     # p_wide : au-delà de 4 cœurs, sur le fichier entier (p = 16 correspond à local[*] sur une machine à 16 cœurs logiques)
     "p_wide": dict(dataset="ukdale", sizes=[FULL], ps=[1, 2, 4, 8, 16], Ps=[16], ws=[60], reps=3),
+    # q1_files : volume (nombre de fichiers) : B0 mono-processus, B0 sur p processus, Spark local[p] (Q1)
+    "q1_files": dict(dataset="ukdale_files", sizes=[1, 2, 4, 8, 16, 32, ALL_FILES], ps=[4], Ps=[16], ws=[60], reps=3,
+                     methods=["B0", "B0par", "spark"]),
+    # q2_files : à volume fixé (16 fichiers), p x P, avec octets échangés (Q2)
+    "q2_files": dict(dataset="ukdale_files", sizes=[16], ps=[1, 2, 4], Ps=[16, 64, 256], ws=[60], reps=3,
+                     methods=["B0", "spark"]),
+    # q3_cal : lots de RÉGLAGE de la règle (fichiers 1 à 4) ; q3_test : lots de TEST (fichiers 9 et suivants), jamais
+    # vus par le réglage. spark_aqe = B2 : configuration fixe p=4, P=64, AQE activé.
+    "q3_cal": dict(dataset="ukdale_files", sizes=[1, 2, 4], offset=0, ps=[1, 2, 4], Ps=[16, 64, 256], ws=[60], reps=3,
+                   methods=["spark"]),
+    "q3_test": dict(dataset="ukdale_files", sizes=[4, 8, 16], offset=8, ps=[1, 2, 4], Ps=[16, 64, 256], ws=[60], reps=2,
+                    methods=["B0", "spark", "spark_aqe"]),
     # metropt3 : référence locale équitable (P1)
     "metropt3": dict(dataset="metropt3", sizes=[FULL], ps=[1, 2, 4], Ps=[16], ws=[0], reps=5),
 }
 
 
 # ----------------------------------------------------------------------------------------------------- plan
-def build_plan(campaign: str, sizes=None, ps=None, Ps=None, ws=None, reps=None, seed: int = 20260301) -> list[dict]:
+def build_plan(campaign: str, sizes=None, ps=None, Ps=None, ws=None, reps=None, seed: int = 20260301) -> list[dict]:  # noqa: E501
     """Liste ordonnée d'exécutions. L'ordre est mélangé À L'INTÉRIEUR de chaque répétition (graine fixée), pour ne
     pas associer une configuration à un moment de la journée (chaleur, cache, tâches de fond)."""
     cfg = dict(DEFAULTS[campaign])
@@ -83,10 +99,20 @@ def build_plan(campaign: str, sizes=None, ps=None, Ps=None, ws=None, reps=None, 
     for rep in range(1, cfg["reps"] + 1):
         batch = []
         for size in cfg["sizes"]:
-            # B0 : une exécution par (taille, répétition) ; fil unique
-            batch.append(dict(dataset=ds, method="B0", size_s=size, p=1, P=0, block_windows=0, rep=rep))
-            for p, P, w in itertools.product(cfg["ps"], cfg["Ps"], cfg["ws"]):
-                batch.append(dict(dataset=ds, method="spark", size_s=size, p=p, P=P, block_windows=w, rep=rep))
+            methods = cfg.get("methods", ["B0", "spark"])
+            off = cfg.get("offset", 0)
+            if "B0" in methods:  # une exécution par (taille, répétition) ; fil unique
+                batch.append(dict(dataset=ds, method="B0", size_s=size, offset=off, p=1, P=0, block_windows=0, rep=rep))
+            if "B0par" in methods:  # B0 sur p processus, un fichier par tâche
+                for p in cfg["ps"]:
+                    batch.append(dict(dataset=ds, method="B0par", size_s=size, offset=off, p=p, P=0, block_windows=0, rep=rep))
+            if "spark" in methods:
+                for p, P, w in itertools.product(cfg["ps"], cfg["Ps"], cfg["ws"]):
+                    batch.append(dict(dataset=ds, method="spark", size_s=size, offset=off, p=p, P=P,
+                                      block_windows=w, rep=rep))
+            if "spark_aqe" in methods:  # B2 : configuration fixe choisie avant le test
+                batch.append(dict(dataset=ds, method="spark_aqe", size_s=size, offset=off, p=4, P=64,
+                                  block_windows=cfg["ws"][0], rep=rep))
         rng.shuffle(batch)
         plan.extend(batch)
     for i, r in enumerate(plan, 1):
@@ -97,13 +123,30 @@ def build_plan(campaign: str, sizes=None, ps=None, Ps=None, ws=None, reps=None, 
 
 
 def make_run_id(r: dict) -> str:
-    return (f"{r['campaign']}-{r['dataset']}-{r['method']}-s{r['size_s']}-p{r['p']}-P{r['P']}"
+    off = f"-o{r['offset']}" if r.get("offset") else ""
+    return (f"{r['campaign']}-{r['dataset']}-{r['method']}-s{r['size_s']}{off}-p{r['p']}-P{r['P']}"
             f"-w{r['block_windows']}-r{r['rep']}")
 
 
 # ----------------------------------------------------------------------------------------------------- exécution
+def list_flacs(n: int, offset: int = 0) -> list[str]:
+    """n fichiers FLAC à partir du rang `offset`, par ordre alphabétique (= chronologique) ; n = 0 : tous."""
+    files = sorted(str(p) for p in (DATA_DIR / "ukdale").glob("vi-*.flac"))[offset:]
+    return files if n == ALL_FILES else files[:n]
+
+
 def _worker_cmd(r: dict, outdir: Path) -> list[str]:
     py = sys.executable
+    if r["dataset"] == "ukdale_files":
+        files = list_flacs(r["size_s"], r.get("offset", 0))
+        if r["method"] in ("B0", "B0par"):
+            return [py, "-m", "src.bench_worker", "--dataset", "ukdale_files", "--outdir", str(outdir),
+                    "--calibration", str(UK_CAL), "--workers", str(r["p"] if r["method"] == "B0par" else 1),
+                    "--input", *files]
+        return [py, "-m", "src.ukdale_spark", "--input", *files, "--calibration", str(UK_CAL),
+                "--outdir", str(outdir), "--master", f"local[{r['p']}]", "--shuffle-partitions", str(r["P"]),
+                "--block-windows", str(r["block_windows"]), "--no-datamining", "--keep-file",
+                *(["--aqe"] if r["method"] == "spark_aqe" else [])]
     if r["method"] == "B0":
         cmd = [py, "-m", "src.bench_worker", "--dataset", r["dataset"], "--outdir", str(outdir)]
         if r["dataset"] == "ukdale":
@@ -152,7 +195,7 @@ class _RssSampler(threading.Thread):
 
 
 def _output_csv(r: dict, outdir: Path) -> Path:
-    name = "ukdale_features.csv" if r["dataset"] == "ukdale" else "metropt3_features.csv"
+    name = "metropt3_features.csv" if r["dataset"] == "metropt3" else "ukdale_features.csv"
     return outdir / name
 
 
@@ -160,11 +203,12 @@ def run_one(r: dict, timeout_s: int, runs_dir: Path) -> dict:
     outdir = runs_dir / r["run_id"]
     outdir.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, PYTHONHASHSEED="0", PYTHONUTF8="1")
-    if r["method"] == "B0":
+    if r["method"] in ("B0", "B0par"):
         env.update(OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", NUMEXPR_NUM_THREADS="1")
     row = {c: "" for c in COLUMNS}
     row.update({k: r[k] for k in ("run_id", "campaign", "dataset", "method", "size_s", "p", "P", "block_windows",
                                   "rep", "order")})
+    row["offset"] = r.get("offset", 0)
     row["started_at"] = datetime.now().isoformat(timespec="seconds")
     t0 = time.perf_counter()
     try:
@@ -196,8 +240,8 @@ def run_one(r: dict, timeout_s: int, runs_dir: Path) -> dict:
 
 def _collect(r: dict, row: dict, outdir: Path) -> None:
     """Relit les journaux écrits par le processus (durée interne, jobs, étapes, tâches) et le nombre de fenêtres."""
-    stem = "ukdale" if r["dataset"] == "ukdale" else "metropt3"
-    if r["method"] == "B0":
+    stem = "metropt3" if r["dataset"] == "metropt3" else "ukdale"
+    if r["method"] in ("B0", "B0par"):
         info = json.loads((outdir / "bench_b0.json").read_text(encoding="utf-8"))
         row["duration_s"] = info["duration_s"]
     else:
@@ -208,6 +252,13 @@ def _collect(r: dict, row: dict, outdir: Path) -> None:
             d = json.loads(dpath.read_text(encoding="utf-8"))
             row.update(jobs=d["jobs"], stages=d["stages"], tasks_total=d["tasks_total"],
                        tasks_failed=d["tasks_failed"])
+            io = d.get("io_metrics") or {}
+            if io:
+                mb = 2**20
+                row.update(input_mb=round(io["input_bytes"] / mb, 2), shuffle_read_mb=round(io["shuffle_read_bytes"] / mb, 2),
+                           shuffle_write_mb=round(io["shuffle_write_bytes"] / mb, 2),
+                           spill_mb=round((io["spill_memory_bytes"] + io["spill_disk_bytes"]) / mb, 2),
+                           executor_run_s=io["executor_run_s"])
     csv = _output_csv(r, outdir)
     if csv.exists():
         row["windows"] = sum(1 for _ in open(csv, encoding="utf-8")) - 1
@@ -221,7 +272,7 @@ def check_equivalence(rows: list[dict], runs_dir: Path) -> None:
     ref_by_key: dict = {}
     for row in rows:
         if row["method"] == "B0" and row["status"] == "ok":
-            ref_by_key.setdefault((row["dataset"], row["size_s"]), runs_dir / row["run_id"])
+            ref_by_key.setdefault((row["dataset"], row["size_s"], row.get("offset", 0)), runs_dir / row["run_id"])
     for row in rows:
         if row["status"] != "ok":
             row["equivalence"] = "sans_objet"
@@ -229,12 +280,12 @@ def check_equivalence(rows: list[dict], runs_dir: Path) -> None:
         if row["method"] == "B0":
             row["equivalence"] = "reference"
             continue
-        ref = ref_by_key.get((row["dataset"], row["size_s"]))
+        ref = ref_by_key.get((row["dataset"], row["size_s"], row.get("offset", 0)))
         if ref is None:
             row["equivalence"] = "non_verifie"
             continue
-        name = "ukdale_features.csv" if row["dataset"] == "ukdale" else "metropt3_features.csv"
-        key = "window_index" if row["dataset"] == "ukdale" else "window_start"
+        name = "metropt3_features.csv" if row["dataset"] == "metropt3" else "ukdale_features.csv"
+        key = {"ukdale": "window_index", "ukdale_files": ["file", "window_index"]}.get(row["dataset"], "window_start")
         res = compare_files(ref / name, runs_dir / row["run_id"] / name, key)
         row["equivalence"] = "ok" if res["equivalent"] else "ECART"
 
@@ -282,7 +333,7 @@ def main() -> None:
     # équivalence sur l'ensemble des lignes du fichier
     allrows = load_runs(runs_csv).to_dict("records")
     check_equivalence(allrows, runs_dir)
-    pd.DataFrame(allrows)[COLUMNS].to_csv(runs_csv, index=False)
+    pd.DataFrame(allrows).reindex(columns=COLUMNS).to_csv(runs_csv, index=False)
     bad = [x for x in allrows if x["status"] != "ok" or x["equivalence"] == "ECART"]
     print(f"Terminé. {len(allrows)} lignes dans {runs_csv} ; {len(bad)} échec(s) ou écart(s).")
 

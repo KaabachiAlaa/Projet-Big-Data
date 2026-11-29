@@ -26,16 +26,18 @@ CASES = [
 ]
 
 
-def compare_files(ref_path, res_path, key: str) -> dict:
-    ref = pd.read_csv(ref_path, float_precision="round_trip").sort_values(key).reset_index(drop=True)
-    res = pd.read_csv(res_path, float_precision="round_trip").sort_values(key).reset_index(drop=True)
+def compare_files(ref_path, res_path, key) -> dict:
+    """`key` : nom de colonne, ou liste de colonnes (ex. fichier + fenêtre pour plusieurs FLAC)."""
+    keys = [key] if isinstance(key, str) else list(key)
+    ref = pd.read_csv(ref_path, float_precision="round_trip").sort_values(keys).reset_index(drop=True)
+    res = pd.read_csv(res_path, float_precision="round_trip").sort_values(keys).reset_index(drop=True)
     out = {"rows_python": len(ref), "rows_spark": len(res),
            "same_columns": list(ref.columns) == list(res.columns),
-           "same_keys": bool(len(ref) == len(res) and (ref[key].to_numpy() == res[key].to_numpy()).all())}
+           "same_keys": bool(len(ref) == len(res) and all((ref[k].to_numpy() == res[k].to_numpy()).all() for k in keys))}
     worst, worst_abs, worst_use, bad_cols, per_col = 0.0, 0.0, 0.0, [], {}
     if out["same_columns"] and out["same_keys"]:
         for c in ref.columns:
-            if c == key:
+            if c in keys:
                 continue
             if pd.api.types.is_numeric_dtype(ref[c]) or ref[c].dtype == bool:
                 r, v = ref[c].to_numpy(float), res[c].to_numpy(float)
