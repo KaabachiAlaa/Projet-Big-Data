@@ -1,5 +1,5 @@
 import json, os, pandas as pd
-N_ALL = 141   # set to the real number of files used by s0 (see the 129 vs 141 question)
+N_ALL = len(pd.read_csv("manifests/ukdale_files.csv"))
 base = "results/benchmarks_ami"
 r = pd.read_csv(f"{base}/runs.csv")
 r = r[(r.campaign == "q1_files") & (r.method == "spark")].copy()

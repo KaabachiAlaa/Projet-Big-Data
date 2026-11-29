@@ -23,3 +23,8 @@ n'a produit de résultat faux sur les vrais fichiers ; ce sont des écarts déte
 
 Hors périmètre J3 : les essais de configuration (nombre de nœuds, partitions) et leurs échecs éventuels seront
 consignés en J4 dans le même format.
+
+## J4
+- q1_files : 63 exécutions, 0 échec, 0 dépassement de délai.
+- q2_files : 30 exécutions, 0 échec, 0 dépassement de délai.
+- Anomalie : coût marginal de B0 plus élevé au-delà de 32 fichiers ; à expliquer (taille des fichiers, charge machine).
