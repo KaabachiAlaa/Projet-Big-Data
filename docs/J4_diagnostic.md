@@ -3,7 +3,7 @@
 ## Périmètre
 - Machine : environment/machine.txt. `local[p]` = p coeurs d'une seule machine ; le protocole multi-noeuds est
   décrit mais NON EXÉCUTÉ.
-- Traitement A, UK-DALE maison 1, 129 fichiers FLAC horaires (manifests/ukdale_files.csv).
+- Traitement A, UK-DALE maison 1, 141 fichiers FLAC horaires (environ 28 Go source) (manifests/ukdale_files.csv).
 - B0 = Python 1 processus ; B0par = Python 4 processus ; Spark = local[4], P=16, w=60, AQE désactivé,
   cache() puis toPandas (B0 sans cache).
 - duration_s = traitement seul ; le démarrage de Spark (~9-11 s) est rapporté à part (submit_duration_s).
@@ -18,7 +18,7 @@
 | 8 | 25,04 | 8,90 | 28,25 |
 | 16 | 44,48 | 15,90 | 47,15 |
 | 32 | 89,09 | 33,80 | 82,68 |
-| 129 (complet) | 467,60 | 144,12 | 343,11 |
+| 141 (complet) | 467,60 | 144,12 | 343,11 |
 
 - Spark rejoint B0 vers 32 fichiers (82,7 s contre 89,1 s, écart de 7 %, du même ordre que la dispersion entre
   répétitions) ; sur le jeu complet Spark est 1,36 fois plus rapide que B0. Ce dernier résultat dépend d'un
@@ -31,7 +31,7 @@
 - Spark est limité par le CPU dans ses tâches : coeurs occupés à 98 % sur le jeu complet (executor_run_s /
   (p x durée)), contre 67 % à 1 fichier (démarrage).
 - Shuffle environ 0,7 Mo par fichier, spill nul : le shuffle n'est pas le goulot.
-- Coût CPU par fichier : B0 environ 3-4 s, B0par environ 4,5 s, Spark environ 10 s-coeur.
+- Coût CPU par fichier : B0 environ 3-4 s, B0par environ 4,5 s, Spark environ 9,5 s-coeur.
 - À p=1 (q2_files, 16 fichiers), Spark consomme 117 s-coeur contre 44,3 s pour B0 : surcoût intrinsèque au chemin
   Spark (2,6 fois). De p=1 à p=4 le CPU total augmente de 34 % (contention sur une machine), comme B0par (+35 %).
 - Cause précise du surcoût intrinsèque (sérialisation Arrow/pandas, démarrage des workers Python, code de
