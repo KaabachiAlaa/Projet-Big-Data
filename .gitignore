@@ -7,3 +7,4 @@ results/benchmarks/runs/
 __pycache__/
 *.pyc
 *.zip
+results/benchmarks_ami/runs/
