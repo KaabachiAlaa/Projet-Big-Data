@@ -1,0 +1,325 @@
+{
+  "io_metrics": {
+    "input_bytes": 6678352,
+    "output_bytes": 0,
+    "shuffle_read_bytes": 6416768,
+    "shuffle_write_bytes": 4423585,
+    "spill_memory_bytes": 0,
+    "spill_disk_bytes": 0,
+    "executor_run_s": 154.915,
+    "stages_seen": 29
+  },
+  "task_times": {
+    "heaviest_stage": {
+      "stage_id": 5,
+      "tasks": 8,
+      "total_ms": 150679,
+      "quantiles_ms": [
+        16956.0,
+        17534.0,
+        18936.0,
+        20303.0,
+        21649.0
+      ],
+      "skew_max_over_median": 1.14
+    },
+    "stages": [
+      {
+        "stage_id": 23,
+        "tasks": 64,
+        "total_ms": 1887,
+        "quantiles_ms": [
+          16.0,
+          19.0,
+          21.0,
+          25.0,
+          145.0
+        ],
+        "skew_max_over_median": 6.9
+      },
+      {
+        "stage_id": 19,
+        "tasks": 64,
+        "total_ms": 421,
+        "quantiles_ms": [
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          50.0
+        ],
+        "skew_max_over_median": 12.5
+      },
+      {
+        "stage_id": 15,
+        "tasks": 64,
+        "total_ms": 999,
+        "quantiles_ms": [
+          7.0,
+          8.0,
+          10.0,
+          11.0,
+          102.0
+        ],
+        "skew_max_over_median": 10.2
+      },
+      {
+        "stage_id": 5,
+        "tasks": 8,
+        "total_ms": 150679,
+        "quantiles_ms": [
+          16956.0,
+          17534.0,
+          18936.0,
+          20303.0,
+          21649.0
+        ],
+        "skew_max_over_median": 1.14
+      },
+      {
+        "stage_id": 3,
+        "tasks": 4,
+        "total_ms": 10,
+        "quantiles_ms": [
+          1.0,
+          1.0,
+          1.0,
+          7.0,
+          7.0
+        ],
+        "skew_max_over_median": 7.0
+      },
+      {
+        "stage_id": 2,
+        "tasks": 4,
+        "total_ms": 411,
+        "quantiles_ms": [
+          102.0,
+          102.0,
+          102.0,
+          105.0,
+          105.0
+        ],
+        "skew_max_over_median": 1.03
+      }
+    ]
+  },
+  "shuffle_partitions_conf": "64",
+  "aqe_enabled": "true",
+  "default_parallelism": 4,
+  "jobs": 10,
+  "stages": 29,
+  "tasks_total": 356,
+  "tasks_failed": 0,
+  "exchanges_in_plan": {
+    "traitement_A": 22
+  },
+  "partitions_of_result": {
+    "traitement_A": 64
+  },
+  "stage_details": [
+    {
+      "stage_id": 0,
+      "name": "run at ThreadPoolExecutor.java:1144",
+      "tasks": 0,
+      "completed_tasks": 0,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 1,
+      "name": "$anonfun$withThreadLocalCaptured$1 at CompletableFuture.java:1768",
+      "tasks": 1,
+      "completed_tasks": 1,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 2,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 4,
+      "completed_tasks": 4,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 3,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 4,
+      "completed_tasks": 4,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 4,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 4,
+      "completed_tasks": 0,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 5,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 8,
+      "completed_tasks": 8,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 6,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 4,
+      "completed_tasks": 0,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 7,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 8,
+      "completed_tasks": 0,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 8,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 1,
+      "completed_tasks": 1,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 9,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 4,
+      "completed_tasks": 0,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 10,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 8,
+      "completed_tasks": 0,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 11,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 1,
+      "completed_tasks": 1,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 12,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 4,
+      "completed_tasks": 0,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 13,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 8,
+      "completed_tasks": 0,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 14,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 1,
+      "completed_tasks": 0,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 15,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 64,
+      "completed_tasks": 64,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 16,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 4,
+      "completed_tasks": 0,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 17,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 8,
+      "completed_tasks": 0,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 18,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 1,
+      "completed_tasks": 0,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 19,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 64,
+      "completed_tasks": 64,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 20,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 4,
+      "completed_tasks": 0,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 21,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 8,
+      "completed_tasks": 0,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 22,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 1,
+      "completed_tasks": 0,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 23,
+      "name": "collect at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\ukdale_spark.py:224",
+      "tasks": 64,
+      "completed_tasks": 64,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 24,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 4,
+      "completed_tasks": 0,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 25,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 8,
+      "completed_tasks": 0,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 26,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 1,
+      "completed_tasks": 0,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 27,
+      "name": "collect at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\ukdale_spark.py:224",
+      "tasks": 64,
+      "completed_tasks": 0,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 28,
+      "name": "collect at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\ukdale_spark.py:224",
+      "tasks": 1,
+      "completed_tasks": 1,
+      "failed_tasks": 0
+    }
+  ]
+}

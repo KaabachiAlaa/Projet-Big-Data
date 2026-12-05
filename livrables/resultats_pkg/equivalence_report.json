@@ -1,0 +1,309 @@
+{
+  "tolerance": {
+    "abs_tol": 1e-09,
+    "rel_tol": 1e-09,
+    "rule": "|v - r| <= abs_tol + rel_tol * |r|, r = référence Python"
+  },
+  "cases": {
+    "metropt3_A": {
+      "rows_python": 50782,
+      "rows_spark": 50782,
+      "same_columns": true,
+      "same_keys": true,
+      "columns_out_of_tolerance": [],
+      "max_abs_error_overall": 4.263256414560601e-14,
+      "max_rel_error_overall": 1.0,
+      "max_tolerance_used": 1.7386540125968737e-05,
+      "columns_with_nonzero_error": 14,
+      "details": {
+        "TP2_mean": {
+          "max_abs_error": 5.329070518200751e-15,
+          "max_rel_error": 8.294146619507839e-15
+        },
+        "TP2_std_pop": {
+          "max_abs_error": 2.6645352591003757e-15,
+          "max_rel_error": 1.0
+        },
+        "TP3_mean": {
+          "max_abs_error": 7.105427357601002e-15,
+          "max_rel_error": 8.027795120876409e-16
+        },
+        "TP3_std_pop": {
+          "max_abs_error": 4.4825254619240695e-15,
+          "max_rel_error": 1.0
+        },
+        "H1_mean": {
+          "max_abs_error": 8.881784197001252e-15,
+          "max_rel_error": 2.478022747008842e-15
+        },
+        "H1_std_pop": {
+          "max_abs_error": 4.385380947269368e-15,
+          "max_rel_error": 1.0
+        },
+        "DV_pressure_mean": {
+          "max_abs_error": 1.3322676295501878e-15,
+          "max_rel_error": 0.0018168604651163307
+        },
+        "DV_pressure_std_pop": {
+          "max_abs_error": 4.440892098500626e-16,
+          "max_rel_error": 1.0
+        },
+        "Reservoirs_mean": {
+          "max_abs_error": 7.105427357601002e-15,
+          "max_rel_error": 8.142040427218631e-16
+        },
+        "Reservoirs_std_pop": {
+          "max_abs_error": 4.690692279041286e-15,
+          "max_rel_error": 1.0
+        },
+        "Oil_temperature_mean": {
+          "max_abs_error": 4.263256414560601e-14,
+          "max_rel_error": 7.491267931718548e-16
+        },
+        "Oil_temperature_std_pop": {
+          "max_abs_error": 2.808864252301646e-14,
+          "max_rel_error": 1.0
+        },
+        "Motor_current_mean": {
+          "max_abs_error": 3.552713678800501e-15,
+          "max_rel_error": 2.6503673965199044e-15
+        },
+        "Motor_current_std_pop": {
+          "max_abs_error": 1.3322676295501878e-15,
+          "max_rel_error": 1.0
+        }
+      },
+      "equivalent": true
+    },
+    "metropt3_B": {
+      "rows_python": 61392,
+      "rows_spark": 61392,
+      "same_columns": true,
+      "same_keys": true,
+      "columns_out_of_tolerance": [],
+      "max_abs_error_overall": 7.105427357601002e-14,
+      "max_rel_error_overall": 4.263256414560601e+286,
+      "max_tolerance_used": 5.656061578189957e-05,
+      "columns_with_nonzero_error": 35,
+      "details": {
+        "TP2_mean": {
+          "max_abs_error": 5.329070518200751e-15,
+          "max_rel_error": 1.141664887626494e-13
+        },
+        "TP2_std_pop": {
+          "max_abs_error": 3.552713678800501e-15,
+          "max_rel_error": 1.0
+        },
+        "TP3_mean": {
+          "max_abs_error": 8.881784197001252e-15,
+          "max_rel_error": 9.35541781631524e-16
+        },
+        "TP3_std_pop": {
+          "max_abs_error": 4.538036613155327e-15,
+          "max_rel_error": 1.0
+        },
+        "H1_mean": {
+          "max_abs_error": 8.881784197001252e-15,
+          "max_rel_error": 4.1634718676174936e-13
+        },
+        "H1_std_pop": {
+          "max_abs_error": 4.454769886308441e-15,
+          "max_rel_error": 1.0
+        },
+        "DV_pressure_mean": {
+          "max_abs_error": 1.3322676295501878e-15,
+          "max_rel_error": 0.0018168604651163307
+        },
+        "DV_pressure_std_pop": {
+          "max_abs_error": 4.440892098500626e-16,
+          "max_rel_error": 1.0
+        },
+        "Reservoirs_mean": {
+          "max_abs_error": 8.881784197001252e-15,
+          "max_rel_error": 9.240742322979712e-16
+        },
+        "Reservoirs_std_pop": {
+          "max_abs_error": 4.690692279041286e-15,
+          "max_rel_error": 1.0
+        },
+        "Oil_temperature_mean": {
+          "max_abs_error": 4.263256414560601e-14,
+          "max_rel_error": 7.491267931718548e-16
+        },
+        "Oil_temperature_std_pop": {
+          "max_abs_error": 2.808864252301646e-14,
+          "max_rel_error": 1.0
+        },
+        "Motor_current_mean": {
+          "max_abs_error": 3.552713678800501e-15,
+          "max_rel_error": 4.373933122307355e-15
+        },
+        "Motor_current_std_pop": {
+          "max_abs_error": 1.3322676295501878e-15,
+          "max_rel_error": 1.0
+        },
+        "TP2_mean_variation": {
+          "max_abs_error": 8.881784197001252e-15,
+          "max_rel_error": 3.5527136788005006e+285
+        },
+        "TP2_mean_hist_mean": {
+          "max_abs_error": 5.329070518200751e-15,
+          "max_rel_error": 1.141664887626494e-13
+        },
+        "TP2_mean_vs_hist": {
+          "max_abs_error": 8.881784197001252e-15,
+          "max_rel_error": 3.5527136788005006e+285
+        },
+        "TP3_mean_variation": {
+          "max_abs_error": 1.0658141036401503e-14,
+          "max_rel_error": 7.105427357601001e+285
+        },
+        "TP3_mean_hist_mean": {
+          "max_abs_error": 8.881784197001252e-15,
+          "max_rel_error": 9.35541781631524e-16
+        },
+        "TP3_mean_vs_hist": {
+          "max_abs_error": 1.0658141036401503e-14,
+          "max_rel_error": 7.105427357601001e+285
+        },
+        "H1_mean_variation": {
+          "max_abs_error": 1.2434497875801753e-14,
+          "max_rel_error": 5.329070518200752e+285
+        },
+        "H1_mean_hist_mean": {
+          "max_abs_error": 8.881784197001252e-15,
+          "max_rel_error": 4.1634718676174936e-13
+        },
+        "H1_mean_vs_hist": {
+          "max_abs_error": 1.2434497875801753e-14,
+          "max_rel_error": 5.329070518200752e+285
+        },
+        "DV_pressure_mean_variation": {
+          "max_abs_error": 1.7763568394002505e-15,
+          "max_rel_error": 1.734723475976807e+283
+        },
+        "DV_pressure_mean_hist_mean": {
+          "max_abs_error": 1.3322676295501878e-15,
+          "max_rel_error": 0.0018168604651163307
+        },
+        "DV_pressure_mean_vs_hist": {
+          "max_abs_error": 1.7763568394002505e-15,
+          "max_rel_error": 1.734723475976807e+283
+        },
+        "Reservoirs_mean_variation": {
+          "max_abs_error": 1.2434497875801753e-14,
+          "max_rel_error": 5.329070518200752e+285
+        },
+        "Reservoirs_mean_hist_mean": {
+          "max_abs_error": 8.881784197001252e-15,
+          "max_rel_error": 9.437328253525454e-16
+        },
+        "Reservoirs_mean_vs_hist": {
+          "max_abs_error": 1.2434497875801753e-14,
+          "max_rel_error": 5.329070518200752e+285
+        },
+        "Oil_temperature_mean_variation": {
+          "max_abs_error": 7.105427357601002e-14,
+          "max_rel_error": 4.263256414560601e+286
+        },
+        "Oil_temperature_mean_hist_mean": {
+          "max_abs_error": 4.263256414560601e-14,
+          "max_rel_error": 7.491267931718548e-16
+        },
+        "Oil_temperature_mean_vs_hist": {
+          "max_abs_error": 7.105427357601002e-14,
+          "max_rel_error": 4.263256414560601e+286
+        },
+        "Motor_current_mean_variation": {
+          "max_abs_error": 5.329070518200751e-15,
+          "max_rel_error": 2.664535259100376e+285
+        },
+        "Motor_current_mean_hist_mean": {
+          "max_abs_error": 3.552713678800501e-15,
+          "max_rel_error": 4.373933122307355e-15
+        },
+        "Motor_current_mean_vs_hist": {
+          "max_abs_error": 5.329070518200751e-15,
+          "max_rel_error": 2.664535259100376e+285
+        }
+      },
+      "equivalent": true
+    },
+    "ukdale_A": {
+      "rows_python": 3600,
+      "rows_spark": 3600,
+      "same_columns": true,
+      "same_keys": true,
+      "columns_out_of_tolerance": [],
+      "max_abs_error_overall": 0.0,
+      "max_rel_error_overall": 0.0,
+      "max_tolerance_used": 0.0,
+      "columns_with_nonzero_error": 0,
+      "details": {},
+      "equivalent": true
+    },
+    "ukdale_B": {
+      "rows_python": 3600,
+      "rows_spark": 3600,
+      "same_columns": true,
+      "same_keys": true,
+      "columns_out_of_tolerance": [],
+      "max_abs_error_overall": 3.694822225952521e-13,
+      "max_rel_error_overall": 7.787401133141001e-10,
+      "max_tolerance_used": 0.00033686303675324586,
+      "columns_with_nonzero_error": 12,
+      "details": {
+        "i_rms": {
+          "max_abs_error": 2.220446049250313e-16,
+          "max_rel_error": 2.2039464566083923e-16
+        },
+        "u_rms": {
+          "max_abs_error": 5.684341886080802e-14,
+          "max_rel_error": 2.3487301144003177e-16
+        },
+        "p_mean": {
+          "max_abs_error": 5.684341886080802e-14,
+          "max_rel_error": 2.657368855887343e-16
+        },
+        "i_rms_variation": {
+          "max_abs_error": 4.440892098500626e-16,
+          "max_rel_error": 8.245985941306918e-11
+        },
+        "i_rms_hist_mean": {
+          "max_abs_error": 1.7763568394002505e-15,
+          "max_rel_error": 1.6853435125531231e-15
+        },
+        "i_rms_vs_hist": {
+          "max_abs_error": 1.7763568394002505e-15,
+          "max_rel_error": 1.6078205758815238e-10
+        },
+        "u_rms_variation": {
+          "max_abs_error": 1.1368683772161603e-13,
+          "max_rel_error": 7.383852376842771e-10
+        },
+        "u_rms_hist_mean": {
+          "max_abs_error": 3.694822225952521e-13,
+          "max_rel_error": 1.5136067290878146e-15
+        },
+        "u_rms_vs_hist": {
+          "max_abs_error": 3.694822225952521e-13,
+          "max_rel_error": 7.787401133141001e-10
+        },
+        "p_mean_variation": {
+          "max_abs_error": 1.1368683772161603e-13,
+          "max_rel_error": 4.6823263609383986e-11
+        },
+        "p_mean_hist_mean": {
+          "max_abs_error": 3.410605131648481e-13,
+          "max_rel_error": 1.4465846452563138e-15
+        },
+        "p_mean_vs_hist": {
+          "max_abs_error": 3.410605131648481e-13,
+          "max_rel_error": 1.9754139164816392e-10
+        }
+      },
+      "equivalent": true
+    }
+  },
+  "all_equivalent": true
+}

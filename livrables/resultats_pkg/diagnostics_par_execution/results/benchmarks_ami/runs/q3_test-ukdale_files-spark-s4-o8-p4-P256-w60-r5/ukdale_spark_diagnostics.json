@@ -1,0 +1,240 @@
+{
+  "io_metrics": {
+    "input_bytes": 1222720,
+    "output_bytes": 0,
+    "shuffle_read_bytes": 3569198,
+    "shuffle_write_bytes": 2950740,
+    "spill_memory_bytes": 0,
+    "spill_disk_bytes": 0,
+    "executor_run_s": 92.261,
+    "stages_seen": 15
+  },
+  "task_times": {
+    "heaviest_stage": {
+      "stage_id": 4,
+      "tasks": 8,
+      "total_ms": 66735,
+      "quantiles_ms": [
+        7116.0,
+        7297.0,
+        7708.0,
+        9995.0,
+        11106.0
+      ],
+      "skew_max_over_median": 1.44
+    },
+    "stages": [
+      {
+        "stage_id": 13,
+        "tasks": 256,
+        "total_ms": 5705,
+        "quantiles_ms": [
+          15.0,
+          17.0,
+          18.0,
+          20.0,
+          213.0
+        ],
+        "skew_max_over_median": 11.83
+      },
+      {
+        "stage_id": 9,
+        "tasks": 256,
+        "total_ms": 10089,
+        "quantiles_ms": [
+          29.0,
+          34.0,
+          37.0,
+          40.0,
+          196.0
+        ],
+        "skew_max_over_median": 5.3
+      },
+      {
+        "stage_id": 8,
+        "tasks": 256,
+        "total_ms": 5522,
+        "quantiles_ms": [
+          16.0,
+          18.0,
+          19.0,
+          23.0,
+          49.0
+        ],
+        "skew_max_over_median": 2.58
+      },
+      {
+        "stage_id": 5,
+        "tasks": 256,
+        "total_ms": 3302,
+        "quantiles_ms": [
+          8.0,
+          10.0,
+          12.0,
+          13.0,
+          65.0
+        ],
+        "skew_max_over_median": 5.42
+      },
+      {
+        "stage_id": 4,
+        "tasks": 8,
+        "total_ms": 66735,
+        "quantiles_ms": [
+          7116.0,
+          7297.0,
+          7708.0,
+          9995.0,
+          11106.0
+        ],
+        "skew_max_over_median": 1.44
+      },
+      {
+        "stage_id": 3,
+        "tasks": 4,
+        "total_ms": 596,
+        "quantiles_ms": [
+          148.0,
+          148.0,
+          149.0,
+          151.0,
+          151.0
+        ],
+        "skew_max_over_median": 1.01
+      },
+      {
+        "stage_id": 2,
+        "tasks": 4,
+        "total_ms": 9,
+        "quantiles_ms": [
+          2.0,
+          2.0,
+          2.0,
+          3.0,
+          3.0
+        ],
+        "skew_max_over_median": 1.5
+      }
+    ]
+  },
+  "shuffle_partitions_conf": "256",
+  "aqe_enabled": "false",
+  "default_parallelism": 4,
+  "jobs": 5,
+  "stages": 15,
+  "tasks_total": 1322,
+  "tasks_failed": 0,
+  "exchanges_in_plan": {
+    "traitement_A": 8
+  },
+  "partitions_of_result": {
+    "traitement_A": 256
+  },
+  "stage_details": [
+    {
+      "stage_id": 0,
+      "name": "count at DirectMethodHandleAccessor.java:103",
+      "tasks": 0,
+      "completed_tasks": 0,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 1,
+      "name": "count at DirectMethodHandleAccessor.java:103",
+      "tasks": 1,
+      "completed_tasks": 1,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 2,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 4,
+      "completed_tasks": 4,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 3,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 4,
+      "completed_tasks": 4,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 4,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 8,
+      "completed_tasks": 8,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 5,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 256,
+      "completed_tasks": 256,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 6,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 4,
+      "completed_tasks": 0,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 7,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 8,
+      "completed_tasks": 0,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 8,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 256,
+      "completed_tasks": 256,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 9,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 256,
+      "completed_tasks": 256,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 10,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 4,
+      "completed_tasks": 0,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 11,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 8,
+      "completed_tasks": 0,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 12,
+      "name": "toPandas at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\spark_common.py:78",
+      "tasks": 256,
+      "completed_tasks": 0,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 13,
+      "name": "collect at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\ukdale_spark.py:224",
+      "tasks": 256,
+      "completed_tasks": 256,
+      "failed_tasks": 0
+    },
+    {
+      "stage_id": 14,
+      "name": "collect at D:\\BIG DATA\\Projet-Big-Data-j3-pyspark\\src\\ukdale_spark.py:224",
+      "tasks": 1,
+      "completed_tasks": 1,
+      "failed_tasks": 0
+    }
+  ]
+}
