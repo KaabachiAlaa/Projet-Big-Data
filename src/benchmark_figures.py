@@ -129,7 +129,7 @@ def _plot(summary: pd.DataFrame, sp: pd.DataFrame, outdir: Path) -> list[str]:
     v = summary[summary["campaign"] == "q1_files"].copy()
     if not v.empty:
         v["files"] = v["size_s"].replace(0, v["size_s"].max() if v["size_s"].max() else 0)
-        allfiles = int(v.loc[v["size_s"] == 0, "windows"].max() // 3600) if (v["size_s"] == 0).any() else None
+        allfiles = int(round(v.loc[v["size_s"] == 0, "windows"].max() / 3600)) if (v["size_s"] == 0).any() else None
         if allfiles:
             v.loc[v["size_s"] == 0, "files"] = allfiles
         fig, ax = plt.subplots(figsize=(6.6, 4.2))

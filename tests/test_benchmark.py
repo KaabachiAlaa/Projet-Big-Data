@@ -99,7 +99,6 @@ def _selector_runs():
             for V in (4, 8):
                 add("q3_test", "spark", V, p, P, base + extra + slope * V)
     for V in (4, 8):
-        add("q3_test", "spark_aqe", V, 4, 64, 10.0 + 1.0 + 0.9 * V + 0.5)
         add("q3_test", "B0", V, 1, 0, 2.8 * V)
     return pd.DataFrame(rows)
 
@@ -114,7 +113,7 @@ def test_selector_fits_line_and_respects_deadline():
     assert choose(models, 4, 100.0, 0.0)[0] == 1
     assert choose(models, 4, 15.0, 0.0)[0] != 1
     res = evaluate(runs, deadlines=[15.0, 100.0], margin=0.1)
-    assert set(res["method"]) >= {"B3 ressources seules", "B4 choix conjoint", "B2 fixe + AQE", "B0 Python (1 cœur)"}
+    assert set(res["method"]) >= {"B3 ressources seules", "B4 choix conjoint", "B2 p,P fixes (réglés sur calibration)", "B0 Python (1 cœur)"}
     b4 = res[(res["method"] == "B4 choix conjoint") & (res["deadline_s"] == 100.0)]
     assert b4["met"].all() and (b4["p"] == 1).all()
 
@@ -128,3 +127,26 @@ def test_selector_never_trains_on_test_lots():
     a = evaluate(runs, deadlines=[30.0], margin=0.1)
     b = evaluate(runs2, deadlines=[30.0], margin=0.1)
     assert a[["method", "volume_files", "p", "P"]].equals(b[["method", "volume_files", "p", "P"]])
+
+
+def test_q3_big_is_disjoint_from_calibration_and_test():
+    big, test, cal = build_plan("q3_big"), build_plan("q3_test"), build_plan("q3_cal")
+    assert {r["size_s"] for r in big} == {32} and {r["offset"] for r in big} == {24}
+    assert 24 >= 8 + max(r["size_s"] for r in test)          # q3_test = fichiers 9 à 24 ; q3_big commence au 25
+    assert 24 >= max(r["size_s"] for r in cal)
+    assert len(big) == 3 * (1 + 9)
+
+
+def test_reps_extension_keeps_first_run_ids():
+    a = {r["run_id"] for r in build_plan("q3_test", reps=3)}
+    b = {r["run_id"] for r in build_plan("q3_test", reps=5)}
+    assert a < b and len(b) == len(a) * 5 // 3                 # passer de 3 à 5 répétitions n'ajoute que r4 et r5
+
+
+def test_selector_test_campaign_switch():
+    from src.selector import evaluate
+    runs = _selector_runs()
+    big = runs[runs["campaign"] == "q3_test"].copy()
+    big["campaign"] = "q3_big"
+    res = evaluate(pd.concat([runs[runs["campaign"] == "q3_cal"], big]), [30.0], 0.1, test_campaign="q3_big")
+    assert len(res) > 0

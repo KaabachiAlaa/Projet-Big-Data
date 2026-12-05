@@ -1,0 +1,18 @@
+{
+  "spark": {
+    "spark.master": "local[4]",
+    "spark.sql.shuffle.partitions": "256",
+    "spark.sql.adaptive.enabled": "false",
+    "spark.driver.memory": "4g",
+    "spark.sql.session.timeZone": "UTC",
+    "spark.sql.ansi.enabled": "false",
+    "spark.default.parallelism": null,
+    "spark_version": "4.3.0",
+    "defaultParallelism": 4
+  },
+  "preaggregate": false,
+  "timings_local": {
+    "traitement_A_s": 67.333
+  },
+  "note": "durées indicatives (machine locale) ; les benchmarks sont l'objet de J4"
+}

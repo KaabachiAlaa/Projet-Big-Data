@@ -1,0 +1,26 @@
+method,volume_files,deadline_s,p,P,measured_s,cost_core_s,met,oracle_cost
+B3 ressources seules,32,60.0,4,16,81.028,324.112,False,
+B4 choix conjoint,32,60.0,4,16,81.028,324.112,False,
+B4 sans marge,32,60.0,4,16,81.028,324.112,False,
+"B2 p,P fixes (réglés sur calibration)",32,60.0,1,16,225.615,225.615,False,
+B0 Python (1 cœur),32,60.0,1,0,91.02,91.02,False,
+B3 ressources seules,32,90.0,4,16,81.028,324.112,True,324.112
+B4 choix conjoint,32,90.0,4,16,81.028,324.112,True,324.112
+B4 sans marge,32,90.0,4,16,81.028,324.112,True,324.112
+"B2 p,P fixes (réglés sur calibration)",32,90.0,1,16,225.615,225.615,False,324.112
+B0 Python (1 cœur),32,90.0,1,0,91.02,91.02,False,324.112
+B3 ressources seules,32,120.0,4,16,81.028,324.112,True,324.112
+B4 choix conjoint,32,120.0,4,16,81.028,324.112,True,324.112
+B4 sans marge,32,120.0,2,16,126.909,253.818,False,324.112
+"B2 p,P fixes (réglés sur calibration)",32,120.0,1,16,225.615,225.615,False,324.112
+B0 Python (1 cœur),32,120.0,1,0,91.02,91.02,True,324.112
+B3 ressources seules,32,180.0,2,16,126.909,253.818,True,253.818
+B4 choix conjoint,32,180.0,2,16,126.909,253.818,True,253.818
+B4 sans marge,32,180.0,2,16,126.909,253.818,True,253.818
+"B2 p,P fixes (réglés sur calibration)",32,180.0,1,16,225.615,225.615,False,253.818
+B0 Python (1 cœur),32,180.0,1,0,91.02,91.02,True,253.818
+B3 ressources seules,32,240.0,2,16,126.909,253.818,True,225.615
+B4 choix conjoint,32,240.0,2,16,126.909,253.818,True,225.615
+B4 sans marge,32,240.0,1,16,225.615,225.615,True,225.615
+"B2 p,P fixes (réglés sur calibration)",32,240.0,1,16,225.615,225.615,True,225.615
+B0 Python (1 cœur),32,240.0,1,0,91.02,91.02,True,225.615

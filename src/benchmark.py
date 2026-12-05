@@ -52,7 +52,7 @@ COLUMNS = [
     "run_id", "campaign", "dataset", "method", "size_s", "offset", "p", "P", "block_windows", "rep", "order",
     "status", "equivalence", "duration_s", "submit_duration_s", "peak_rss_mb", "jobs", "stages", "tasks_total",
     "tasks_failed", "windows", "input_mb", "shuffle_read_mb", "shuffle_write_mb", "spill_mb", "executor_run_s",
-    "started_at", "error",
+    "task_med_ms", "task_max_ms", "started_at", "error",
 ]
 
 # Dans les campagnes « ukdale_files », size_s est un NOMBRE DE FICHIERS FLAC (d'une heure chacun) et non des secondes.
@@ -80,6 +80,10 @@ DEFAULTS = {
                    methods=["spark"]),
     "q3_test": dict(dataset="ukdale_files", sizes=[4, 8, 16], offset=8, ps=[1, 2, 4], Ps=[16, 64, 256], ws=[60], reps=2,
                     methods=["B0", "spark", "spark_aqe"]),
+    # q3_big : lots de TEST de plus grand volume (fichiers 25 à 56), au-delà de tous les volumes de calibration et de
+    # q3_test (guide : « tester séparément un volume intermédiaire et un volume plus grand »). Jamais vus par le réglage.
+    "q3_big": dict(dataset="ukdale_files", sizes=[32], offset=24, ps=[1, 2, 4], Ps=[16, 64, 256], ws=[60], reps=3,
+                   methods=["B0", "spark"]),
     # metropt3 : référence locale équitable (P1)
     "metropt3": dict(dataset="metropt3", sizes=[FULL], ps=[1, 2, 4], Ps=[16], ws=[0], reps=5),
 }
@@ -259,6 +263,9 @@ def _collect(r: dict, row: dict, outdir: Path) -> None:
                            shuffle_write_mb=round(io["shuffle_write_bytes"] / mb, 2),
                            spill_mb=round((io["spill_memory_bytes"] + io["spill_disk_bytes"]) / mb, 2),
                            executor_run_s=io["executor_run_s"])
+            tt = (d.get("task_times") or {}).get("heaviest_stage")
+            if tt:
+                row.update(task_med_ms=tt["quantiles_ms"][2], task_max_ms=tt["quantiles_ms"][4])
     csv = _output_csv(r, outdir)
     if csv.exists():
         row["windows"] = sum(1 for _ in open(csv, encoding="utf-8")) - 1

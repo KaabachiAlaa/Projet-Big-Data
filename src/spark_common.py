@@ -133,6 +133,7 @@ def run_diagnostics(spark, dataframes: dict | None = None) -> dict:
     stage_list = [stages[k] for k in sorted(stages)]
     return {
         "io_metrics": _rest_io_metrics(spark),
+        "task_times": _rest_task_times(spark),
         "shuffle_partitions_conf": spark.conf.get("spark.sql.shuffle.partitions"),
         "aqe_enabled": spark.conf.get("spark.sql.adaptive.enabled"),
         "default_parallelism": spark.sparkContext.defaultParallelism,
@@ -179,3 +180,37 @@ def _rest_io_metrics(spark) -> dict | None:
     out["executor_run_s"] = round(sum(st.get("executorRunTime", 0) for st in stages) / 1000.0, 3)
     out["stages_seen"] = len(stages)
     return out
+
+
+def _rest_task_times(spark) -> dict | None:
+    """Distribution des durées de tâches (ms) par étape : quantiles 0, 25, 50, 75, 100 % de `executorRunTime`
+    (API REST, endpoint taskSummary). Résumé : étape la plus lourde (somme des durées), rapport max/médiane (asymétrie)."""
+    import json
+    import urllib.request
+
+    try:
+        sc = spark.sparkContext
+        base = f"{sc.uiWebUrl}/api/v1/applications/{sc.applicationId}/stages"
+        with urllib.request.urlopen(base, timeout=10) as r:
+            stages = json.loads(r.read().decode("utf-8"))
+    except Exception:
+        return None
+    per_stage = []
+    for st in stages:
+        n = st.get("numCompleteTasks", 0)
+        if n < 2:
+            continue
+        try:
+            url = f"{base}/{st['stageId']}/{st['attemptId']}/taskSummary?quantiles=0.0,0.25,0.5,0.75,1.0"
+            with urllib.request.urlopen(url, timeout=10) as r:
+                q = json.loads(r.read().decode("utf-8")).get("executorRunTime")
+        except Exception:
+            continue
+        if q:
+            per_stage.append(dict(stage_id=st["stageId"], tasks=n, total_ms=int(st.get("executorRunTime", 0)),
+                                  quantiles_ms=[float(x) for x in q],
+                                  skew_max_over_median=round(q[4] / q[2], 2) if q[2] else None))
+    if not per_stage:
+        return None
+    heavy = max(per_stage, key=lambda x: x["total_ms"])
+    return dict(heaviest_stage=heavy, stages=per_stage)
