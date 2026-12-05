@@ -9,6 +9,7 @@
 | REZGUI Mayssem Jihene | | | | | | |
 | KAABACHI Alaa | | | | | | |
 | KHASKHOUSSI Salim | | | | | | |
+| HAMDI Yosr| | | | | | |
 
 ## Machines utilisées
 
