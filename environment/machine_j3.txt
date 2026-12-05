@@ -1,0 +1,19 @@
+machine: poste J3 (executions Spark de J3, essais preliminaires results/benchmarks/)
+date: 2026-12-05T20:55:43+01:00
+Python 3.13.3
+java version "21.0.6" 2025-01-21 LTS
+Java(TM) SE Runtime Environment (build 21.0.6+8-LTS-188)
+Java HotSpot(TM) 64-Bit Server VM (build 21.0.6+8-LTS-188, mixed mode, sharing)
+pyspark 4.3.0 pandas 2.3.3 numpy 2.3.5 pyarrow 26.0.1 soundfile 0.14.0
+logical cores 16 physical 8 RAM_GB 27.7
+AMD Ryzen 7 7435HS                             
+OS Name:                       Microsoft Windows 11 Professionnel
+OS Version:                    10.0.26300 N/A Build 26300
+BIOS Version:                  LENOVO PQCN30WW, 11/05/2026
+Total Physical Memory:         28,357 MB
+
+FriendlyName                   MediaType GB
+------------                   --------- --
+Micron MTFDKCD1T0QFM-1BD1AABLA SSD         
+
+
