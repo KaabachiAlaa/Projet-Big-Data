@@ -450,7 +450,11 @@ prouve toujours pas l'association des canaux.
 \code{house_1/2013/wk12} le 29/11/2026. Le dossier contient 1\,732 fichiers FLAC : des fichiers horaires d'environ
 195~Mo et, pendant certaines heures, de nombreux fichiers d'environ une minute (3~Mo). Nous n'avons gardé que les
 fichiers horaires : \textbf{141 fichiers, 28,4~Go} (26,4~Gio ; environ 201~Mo par fichier en moyenne), répartis entre le 18/03/2013 00\,:00 et le 24/03/2013 23\,:00 (UTC),
-soit \textbf{507\,202} fenêtres d'une seconde au volume complet. Des heures manquent (une liste d'adresses
+soit \textbf{507\,202} fenêtres d'une seconde au volume complet. \emph{Coût d'acquisition} (rapporté à part,
+comme le demande le guide) : le téléchargement a été fait avant toute mesure, depuis CEDA, et n'est compté dans
+aucune durée de calcul. Il n'a pas été chronométré ; nous ne pouvons donner que son volume (1\,732 fichiers
+téléchargés, dont 141 retenus pour 28,4~Go) et le fait que 650 adresses étaient en erreur de téléchargement
+(liste conservée dans \code{missing_urls.txt}). Des heures manquent (une liste d'adresses
 introuvables ou non téléchargées est conservée), donc la série présente des trous ; chaque fichier est traité comme
 une série indépendante. Les volumes de $V$ fichiers sont les $V$ premiers fichiers par ordre chronologique. Le fichier
 de J3 (semaine 11) et ceux de J4 (semaine 12) sont différents : l'équivalence de J3 est vérifiée sur un fichier de la
@@ -546,6 +550,12 @@ choix, pour un volume $V$ et un délai $L$, de la configuration de coût minimal
 d'une marge, respecte $L$. Elle est comparée à B2 ($p$ et $P$ fixes réglés sur la calibration), B3 (choix de $p$
 seul) et B4 (choix conjoint), plus une variante B2 avec exécution adaptative des requêtes (\code{spark_aqe} : $p=4$,
 $P=64$, AQE activé) sur les volumes de test, par le gain relatif de ressources $G$ et le taux de respect du délai $R$ du guide.
+Le fichier \code{manifests/ensembles.csv} attribue chaque fichier à son ensemble (rang, nom, heure de début,
+taille, empreinte SHA-256) : calibration = fichiers 1 à 4 (18/03/2013, de 00\,:00 à 03\,:00 UTC) ; test = fichiers 9 à
+24 (18/03, de 08\,:00 à 23\,:00) ; test de grand volume = fichiers 25 à 56 (du 19/03 00\,:00 au 21/03 10\,:00). Les
+fichiers 5 à 8 séparent la calibration du premier test. Ces bornes ont été vérifiées sur \code{runs.csv} : aucune
+exécution de calibration ne lit un fichier de test. Les campagnes Q1 et Q2 utilisent les premiers fichiers (dont ceux
+de calibration), mais elles ne servent pas au réglage de la règle.
 Valeurs fixées dans le code avant les mesures de test : marge $m=15\,\%$ et délais $L\in\{15,20,30,45,60\}$~s.
 Le guide demande de calibrer $m$ sur des erreurs de validation. Nous ne l'avons pas fait avant le test : $15\,\%$ est
 une valeur prudente choisie a priori. Le contrôle a posteriori sur la seule calibration (droite ajustée sur 1 et
@@ -698,7 +708,32 @@ mémoire de pointe. Sur les 414 exécutions de J4, 413 ont abouti et une a écho
 processus (« SUCCESS: The process \dots{} has been terminated »). Nous n'avons pas établi la cause ; une interruption
 manuelle ou un arrêt externe est probable, la durée de 63~s étant loin du délai maximal de 900~s. L'exécution est conservée
 dans le fichier brut et exclue des statistiques : la médiane de Spark à 24 fichiers repose donc sur quatre répétitions valides ; aucune des 356 exécutions comparées n'est en écart d'équivalence (57 exécutions B0
-servent de référence, une exécution est sans objet).
+servent de référence, une exécution est sans objet). Le tableau~\ref{tab:feasibility} résume, par campagne, la
+faisabilité, les échecs et le contrôle d'équivalence.
+
+\begin{table}[ht]
+\centering\small
+\caption{Faisabilité, échecs et équivalence des sorties, par campagne (toutes les exécutions de \code{runs.csv} ;
+délai maximal fixé avant les essais : 900~s par exécution).}\label{tab:feasibility}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Campagne & Exéc. & Réussies & Échecs & Dépassements & Équiv. ok & Références B0 & Durée max (s) \\
+\midrule
+\code{q1_files} & 108 & 107 & 1 & 0 & 71 & 36 & 468,2 \\
+\code{q2_files} & 30 & 30 & 0 & 0 & 27 & 3 & 152,4 \\
+\code{q3_cal} & 81 & 81 & 0 & 0 & 81 & 0 & 45,2 \\
+\code{q3_test} & 165 & 165 & 0 & 0 & 150 & 15 & 172,7 \\
+\code{q3_big} & 30 & 30 & 0 & 0 & 27 & 3 & 262,6 \\
+\midrule
+Total & 414 & 413 & 1 & 0 & 356 & 57 & 468,2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Aucune exécution n'a dépassé le délai de 900~s, aucune n'est sortie de la tolérance d'équivalence, et aucune n'a
+déversé de données sur disque (spill nul partout). L'exécution en échec (Spark, 24 fichiers) est comptée dans la
+colonne « Échecs » ; elle n'a pas de contrôle d'équivalence (« sans objet »). Tous les volumes et toutes les
+configurations essayés sont donc réalisables sur cette machine de 16~Go.
 
 \begin{table}[ht]
 \centering\small
@@ -1109,6 +1144,7 @@ fixe réglée sur de petits lots.
         JVM et Python (Arrow), qui n'existe pas dans B0.
   \item Les fichiers d'une minute de la semaine 12 n'ont pas été utilisés ; les résultats ne couvrent que les fichiers
         horaires.
+  \item Le coût d'acquisition (téléchargement) n'a pas été chronométré ; seuls son volume et ses échecs sont rapportés.
   \item Aucune donnée préparée en Parquet : toutes les mesures partent des fichiers FLAC, et le gain d'une conversion
         préalable (amortie sur plusieurs analyses) n'est pas mesuré.
   \item B2, B3 et B4 sont comparées avec AQE désactivé ; AQE activé n'est mesuré que pour une configuration
@@ -1253,7 +1289,7 @@ manquantes. Le diagnostic des temps de tâches (section~\ref{sec:q2}) se produit
 \code{results/diag/P16} et \code{results/diag/P256}) suivies de \code{python -m src.task_distribution}. Les empreintes des 141 fichiers de
 la semaine 12 sont dans \code{results/manifest_ukdale_wk12.sha256}.
 
-Le fichier brut est \code{results/benchmarks_ami/runs.csv} (une ligne par exécution) ; les résumés et figures sont écrits à côté. Les paramètres figés des campagnes sont dans \code{configs/experiments.json} ; les journaux bruts dans \code{results/logs/}. Les figures du rapport sont copiées dans \code{rapport/figures/}.
+Le fichier brut est \code{results/runs.csv} (copie de \code{results/benchmarks_ami/runs.csv}, à l'emplacement prévu par le guide ; les figures sont aussi copiées dans \code{results/figures/}) (une ligne par exécution) ; les résumés et figures sont écrits à côté. Les paramètres figés des campagnes sont dans \code{configs/experiments.json} ; les journaux bruts dans \code{results/logs/}. Les figures du rapport sont copiées dans \code{rapport/figures/}.
 
 Les résultats Spark sont écrits dans \code{results/spark/} (CSV, rapports de qualité, \code{*_spark_run.json},
 \code{*_spark_diagnostics.json}, \code{*_spark_plans.txt}, \code{equivalence_report.json}) ; ceux de la référence
