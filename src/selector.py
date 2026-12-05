@@ -71,16 +71,21 @@ def b2_fixed(models: dict, cal_volumes, deadline: float, margin: float):
     return min(models, key=lambda k: models[k][0] + models[k][1] * vmax)
 
 
-def evaluate(runs: pd.DataFrame, deadlines=DEADLINES, margin: float = 0.15, test_campaign: str = "q3_test") -> pd.DataFrame:
+def evaluate(runs: pd.DataFrame, deadlines=DEADLINES, margin: float = 0.15, test_campaign: str = "q3_test",
+             cal_campaign: str = "q3_cal", spark_method: str = "spark", b0_campaign: str | None = None) -> pd.DataFrame:
+    """`spark_method` = "spark" (AQE désactivé) ou "spark_aqe" (campagnes *_aqe) : la même politique AQE sert à la
+    calibration et au test de B2, B3 et B4. B0 est lu dans `b0_campaign` (par défaut la campagne de test)."""
     ok = runs[runs["status"] == "ok"]
-    cal = ok[(ok["campaign"] == "q3_cal") & (ok["method"] == "spark")]
+    cal = ok[(ok["campaign"] == cal_campaign) & (ok["method"] == spark_method)]
     test = ok[ok["campaign"] == test_campaign]
     models = fit_models(cal)
     med = test.groupby(["method", "size_s", "p", "P"])["duration_s"].median()
+    b0_runs = ok[ok["campaign"] == (b0_campaign or test_campaign)]
+    b0_med = b0_runs[b0_runs["method"] == "B0"].groupby("size_s")["duration_s"].median()
     cal_volumes = sorted(cal["size_s"].unique())
     rows = []
     for V in sorted(test["size_s"].unique()):
-        measured = {(p, P): t for (m, s, p, P), t in med.items() if m == "spark" and s == V}
+        measured = {(p, P): t for (m, s, p, P), t in med.items() if m == spark_method and s == V}
         for D in deadlines:
             # oracle : configuration mesurée de coût minimal parmi celles qui respectent D
             feas = {k: v for k, v in measured.items() if v <= D}
@@ -99,7 +104,9 @@ def evaluate(runs: pd.DataFrame, deadlines=DEADLINES, margin: float = 0.15, test
             b2 = measured.get((p2, P2), np.nan)
             rows.append(dict(method="B2 p,P fixes (réglés sur calibration)", volume_files=V, deadline_s=D, p=p2, P=P2,
                              measured_s=b2, cost_core_s=p2 * b2, met=bool(b2 <= D), oracle_cost=oracle))
-            b0 = med.get(("B0", V, 1, 0), np.nan)
+            b0 = b0_med.get(V, np.nan)
+            if np.isnan(b0):
+                continue
             rows.append(dict(method="B0 Python (1 cœur)", volume_files=V, deadline_s=D, p=1, P=0, measured_s=b0,
                              cost_core_s=b0, met=bool(b0 <= D), oracle_cost=oracle))
     return pd.DataFrame(rows)
@@ -125,10 +132,14 @@ def main() -> None:
     ap.add_argument("--deadlines", type=float, nargs="+", default=DEADLINES)
     ap.add_argument("--test-campaign", default="q3_test", help="q3_test (4, 8, 16 fichiers) ou q3_big (32 fichiers)")
     ap.add_argument("--tag", default="", help="suffixe des fichiers de sortie, ex. _big")
+    ap.add_argument("--cal-campaign", default="q3_cal", help="q3_cal (AQE désactivé) ou q3_cal_aqe")
+    ap.add_argument("--spark-method", default="spark", choices=["spark", "spark_aqe"])
+    ap.add_argument("--b0-campaign", default=None, help="campagne où lire B0 (ex. q3_test pour q3_test_aqe)")
     args = ap.parse_args()
     d = Path(args.dir)
     runs = pd.read_csv(d / "runs.csv")
-    res = evaluate(runs, args.deadlines, args.margin, args.test_campaign)
+    res = evaluate(runs, args.deadlines, args.margin, args.test_campaign, args.cal_campaign, args.spark_method,
+                   args.b0_campaign)
     res.to_csv(d / f"selector_results{args.tag}.csv", index=False)
     summ = summarize(res)
     summ.to_csv(d / f"selector_summary{args.tag}.csv", index=False)

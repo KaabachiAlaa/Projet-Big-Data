@@ -84,6 +84,15 @@ DEFAULTS = {
     # q3_test (guide : « tester séparément un volume intermédiaire et un volume plus grand »). Jamais vus par le réglage.
     "q3_big": dict(dataset="ukdale_files", sizes=[32], offset=24, ps=[1, 2, 4], Ps=[16, 64, 256], ws=[60], reps=3,
                    methods=["B0", "spark"]),
+    # Variante opérationnelle avec AQE ACTIVÉ (guide P4/P5 : B2, B3, B4 comparées avec la même politique AQE, et la
+    # comparaison opérationnelle doit inclure AQE activé). Même grille p x P, mêmes lots que q3_cal / q3_test / q3_big ;
+    # la règle est réajustée sur q3_cal_aqe et testée sur q3_test_aqe et q3_big_aqe.
+    "q3_cal_aqe": dict(dataset="ukdale_files", sizes=[1, 2, 4], offset=0, ps=[1, 2, 4], Ps=[16, 64, 256], ws=[60],
+                       reps=3, methods=["spark_aqe_grid"]),
+    "q3_test_aqe": dict(dataset="ukdale_files", sizes=[4, 8, 16], offset=8, ps=[1, 2, 4], Ps=[16, 64, 256], ws=[60],
+                        reps=5, methods=["spark_aqe_grid"]),
+    "q3_big_aqe": dict(dataset="ukdale_files", sizes=[32], offset=24, ps=[1, 2, 4], Ps=[16, 64, 256], ws=[60], reps=3,
+                       methods=["spark_aqe_grid"]),
     # metropt3 : référence locale équitable (P1)
     "metropt3": dict(dataset="metropt3", sizes=[FULL], ps=[1, 2, 4], Ps=[16], ws=[0], reps=5),
 }
@@ -113,6 +122,10 @@ def build_plan(campaign: str, sizes=None, ps=None, Ps=None, ws=None, reps=None, 
             if "spark" in methods:
                 for p, P, w in itertools.product(cfg["ps"], cfg["Ps"], cfg["ws"]):
                     batch.append(dict(dataset=ds, method="spark", size_s=size, offset=off, p=p, P=P,
+                                      block_windows=w, rep=rep))
+            if "spark_aqe_grid" in methods:  # toute la grille p x P avec AQE activé
+                for p, P, w in itertools.product(cfg["ps"], cfg["Ps"], cfg["ws"]):
+                    batch.append(dict(dataset=ds, method="spark_aqe", size_s=size, offset=off, p=p, P=P,
                                       block_windows=w, rep=rep))
             if "spark_aqe" in methods:  # B2 : configuration fixe choisie avant le test
                 batch.append(dict(dataset=ds, method="spark_aqe", size_s=size, offset=off, p=4, P=64,

@@ -41,7 +41,7 @@ from pyspark.sql import functions as F
 
 from .common import RESULTS_DIR, UKDALE_SAMPLE_RATE, UKDALE_WINDOW_SIZE
 from .datamining_spark import ukdale_datamining_spark
-from .spark_common import get_spark, run_diagnostics, spark_conf_snapshot, to_pandas, write_diagnostics
+from .spark_common import get_spark, spark_path, run_diagnostics, spark_conf_snapshot, to_pandas, write_diagnostics
 from .ukdale_reference import (
     CURRENT_CHANNEL,
     PLAUSIBLE_U_RMS,
@@ -259,6 +259,9 @@ def main() -> None:
     ap.add_argument("--no-datamining", action="store_true")
     ap.add_argument("--aqe", action="store_true", help="activer l'exécution adaptative (AQE) ; désactivée par défaut")
     ap.add_argument("--keep-file", action="store_true", help="garder la colonne `file` même pour un seul fichier")
+    ap.add_argument("--parquet-out", default=None,
+                    help="écrire aussi la table du traitement A en Parquet dans ce dossier (doit ne pas exister : "
+                         "chemin unique par exécution) ; durée et octets consignés dans ukdale_spark_run.json")
     args = ap.parse_args()
 
     spark = get_spark(args.master, args.shuffle_partitions, args.driver_memory, "ukdale-j3", aqe=args.aqe)
@@ -280,6 +283,19 @@ def main() -> None:
     (out / "ukdale_quality_report.json").write_text(
         json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"A : {len(pdf)} fenêtres -> {out / 'ukdale_features.csv'}  ({timings['traitement_A_s']} s)")
+    parquet_info = None
+    if args.parquet_out:
+        # Données préparées (guide : « sauvegarder en Parquet compact ») : écriture par Spark, sans collect().
+        # feats est en cache : on mesure ici l'écriture seule, pas un second décodage.
+        tp = time.perf_counter()
+        feats.write.mode("errorifexists").parquet(spark_path(args.parquet_out))
+        timings["ecriture_parquet_s"] = round(time.perf_counter() - tp, 3)
+        files_pq = [f for f in Path(args.parquet_out).rglob("*.parquet")]
+        parquet_info = {"path": str(args.parquet_out), "files": len(files_pq),
+                        "prepared_bytes": int(sum(f.stat().st_size for f in files_pq)),
+                        "source_bytes": int(sum(Path(f).stat().st_size for f in args.input))}
+        print(f"Parquet : {parquet_info['prepared_bytes']} octets préparés pour {parquet_info['source_bytes']} "
+              f"octets source ({timings['ecriture_parquet_s']} s)")
     if not report["mapping_plausible"]:
         print(f"ATTENTION : U_rms global = {report['global_u_rms_v']:.1f} V, association des canaux à vérifier.")
 
@@ -300,7 +316,7 @@ def main() -> None:
           f"-> {out / 'ukdale_spark_diagnostics.json'}")
     (out / "ukdale_spark_run.json").write_text(
         json.dumps({"spark": spark_conf_snapshot(spark), "preaggregate": args.preaggregate,
-                    "timings_local": timings,
+                    "timings_local": timings, "parquet": parquet_info,
                     "note": "durées indicatives (machine locale) ; les benchmarks sont l'objet de J4"},
                    indent=2, ensure_ascii=False), encoding="utf-8")
     spark.stop()

@@ -1,0 +1,1283 @@
+\documentclass[11pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[french]{babel}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,babel}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.16,/pgf/number format/use comma,
+  every axis legend/.append style={/tikz/every even column/.append style={column sep=8pt}}}
+\usepackage[hidelinks]{hyperref}
+
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+
+% Code en ligne : \detokenize neutralise les caractères spéciaux et la ponctuation active du français
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+% Passage à compléter ou à vérifier avant la remise (apparaît en rouge pour ne pas être oublié)
+\newcommand{\acompleter}[1]{\textcolor{red!70!black}{\textit{[À COMPLÉTER : #1]}}}
+% Cellule du tableau de l'état de l'art à remplir après lecture complète de l'article
+\newcommand{\alire}{\textcolor{red!70!black}{\textit{à lire}}}
+
+% Figure image : \figimage{fichier}{largeur}{légende}{label}. Un cadre rouge s'affiche si le fichier manque.
+\newcommand{\figimage}[4]{%
+  \begin{figure}[htbp]\centering
+  \IfFileExists{#1}{\includegraphics[width=#2\textwidth]{#1}}%
+    {\IfFileExists{figures/#1}{\includegraphics[width=#2\textwidth]{figures/#1}}%
+    {\fbox{\parbox[c][4cm][c]{0.8\textwidth}{\centering\acompleter{ajouter le fichier \detokenize{#1} dans figures/}}}}}
+  \caption{#3}\label{#4}
+  \end{figure}}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  rulecolor=\color{black!30},
+  backgroundcolor=\color{black!3},
+  columns=fullflexible,
+  keepspaces=true
+}
+
+\begin{document}
+
+% ------------------------------------------------------------------ page de titre
+\begin{titlepage}
+\centering
+\vspace*{2.5cm}
+{\Large\bfseries Python local ou PySpark ?\\[2mm] Équivalence, volume de données et partitionnement\\[2mm] sur des données réelles de capteurs\par}
+\vspace{8mm}
+{\large Étude sur MetroPT-3 et UK-DALE\par}
+\vspace{2cm}
+Groupe 8 : REZGUI Mayssem Jihene -- KAABACHI Alaa -- KHASKHOUSSI Salim\\[2mm]
+Projet noté Big Data -- M2 DSIR\\[1mm]
+Responsable : Dr.~Chiraz Trabelsi\\[1cm]
+Rapport final : jalons \textbf{J3} (équivalence PySpark), \textbf{J4} (benchmarks), \textbf{J5} (règle de choix) et \textbf{J6} (limites)\\[1cm]
+Décembre 2026
+\end{titlepage}
+
+% ------------------------------------------------------------------ résumé
+\chapter*{Résumé}
+\addcontentsline{toc}{chapter}{Résumé}
+
+\textbf{Résumé.} Ce rapport compare un traitement Python local et PySpark sur des données réelles de capteurs :
+MetroPT-3 (compresseur d'air d'un métro) et UK-DALE (courant et tension d'un logement à 16~kHz). Il présente le
+travail final, de J3 à J6. J3 : avant toute mesure, la version Spark doit produire les mêmes résultats que la référence Python ; deux
+traitements (A, agrégation par fenêtres ; B, variables temporelles pour la fouille de données) sont portés en
+DataFrame et SQL et leur équivalence est contrôlée par fenêtre, avec une tolérance figée
+$|v-r|\le 10^{-9}+10^{-9}|r|$ ; les quatre comparaisons sur les vrais fichiers sont équivalentes (écart maximal
+$3{,}7\times10^{-13}$). J4 : des mesures répétées sur une même machine, jusqu'à 141 fichiers UK-DALE d'une heure
+(28,4~Go, environ 507\,000 fenêtres d'une seconde) ; J5 : une règle de choix de configuration évaluée sur des lots réservés. Réponse à Q1 : par rapport à un Python mono-processus, Spark
+(4 cœurs, 16 partitions de shuffle) devient plus rapide entre 16 et 20 fichiers (3 à 4~Go ; croisement
+interpolé vers 3,6~Go, mesuré à 20, 24 et 28 fichiers) et gagne d'un facteur 1,4 à 28,4~Go (343~s contre 468~s) ; en revanche, un Python parallélisé sur
+4 processus, un fichier par tâche, reste plus rapide que Spark à tous les volumes mesurés (144~s à 28,4~Go) et consomme
+environ 2,4 fois moins de ressources (576 contre 1\,372 secondes-cœur). Q2 : à 16 fichiers, passer de 1 à 4 cœurs divise la durée par 2,7 (efficacité 0,67) en augmentant le coût de
+49\,\% et la mémoire de 46\,\%, et un plus grand nombre de partitions de shuffle (256 contre 16) ralentit de 16\,\% sans que
+les octets échangés (4 à 9~Mo) l'expliquent. Q3 : une règle qui choisit $p$ selon le volume tient le délai dans tous les
+cas réalisables avec Spark (9 sur 15, contre 4 pour une configuration fixe), mais consomme 15\,\% de secondes-cœur de plus ;
+sur 32 fichiers (huit fois le plus grand lot de réglage), elle en tient 4 sur 5 contre 1 sur 5, avec 31\,\% de secondes-cœur
+de plus ; sur les lots de moins de 3~Go, un Python mono-processus fait mieux. Toutes les durées viennent de machines uniques sans
+cluster (parallélisme local) : elles ne disent rien du réseau d'un cluster.
+
+\medskip
+\textbf{Mots-clés :} Big Data, PySpark, équivalence numérique, données de capteurs, fenêtres temporelles,
+reproductibilité.
+
+\medskip
+\textbf{Abstract.} This report compares local Python and PySpark on real sensor data (MetroPT-3 and UK-DALE).
+Milestone J3 establishes that the Spark version is numerically equivalent to the Python reference (tolerance
+$|v-r|\le 10^{-9}+10^{-9}|r|$, fixed beforehand; four out of four comparisons equivalent, maximum error
+$3.7\times10^{-13}$). Milestone J4 reports repeated measurements on a single machine, up to 141 hourly UK-DALE
+files (28.4~GB). Against a single-process Python baseline, Spark (4 cores, 16 shuffle partitions) becomes faster
+between 16 and 20 files (about 3--4~GB) and is 1.4 times faster at 28.4~GB (343~s vs 468~s); however, a Python version
+parallelised over 4 processes (one file per task) stays faster than Spark at every measured volume (144~s at 28.4~GB)
+and uses about 2.4 times fewer core-seconds. All timings come from single machines (local parallelism, no cluster).
+
+\tableofcontents
+\listoffigures
+\listoftables
+
+\chapter*{Notations}
+\addcontentsline{toc}{chapter}{Notations}
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Symbole & Signification \\
+\midrule
+$p$ & nombre de cœurs alloués à Spark (\code{local[p]}) ou de processus de B0par ; tient lieu de « nœuds » \\
+$P$ & nombre initial de partitions de shuffle (\code{spark.sql.shuffle.partitions}) \\
+$Q$ & taille des blocs de lecture UK-DALE, en fenêtres d'une seconde (fixe le nombre de tâches de lecture) \\
+$V$ & volume d'un lot, en fichiers UK-DALE d'une heure (environ 0,2~Go chacun) \\
+$T$ & durée du traitement, en secondes, après création de la session Spark \\
+$S(p)=T(1)/T(p)$ & accélération ; $E(p)=S(p)/p$ : efficacité \\
+$C=p\,T$ & coût en secondes-cœur \\
+$L$ & délai imposé ; $m$ : marge de sécurité de la règle \\
+$R$ & taux de respect du délai ; $G$ : gain relatif de coût par rapport à B2 \\
+B0, B0par & Python un processus ; Python sur $p$ processus (un fichier par tâche) \\
+B1 & Spark sur un seul cœur ($p=1$) ; B2 : $(p,P)$ fixes ; B3 : choix de $p$ ; B4 : choix de $(p,P)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% ------------------------------------------------------------------ introduction
+\chapter*{Contexte et problématique}
+\addcontentsline{toc}{chapter}{Contexte et problématique}
+
+\paragraph{Contexte.} Une chaîne de fouille de données dépend de la capacité à préparer correctement, et dans un
+délai raisonnable, de grandes quantités de mesures. Pour un exploitant, une réduction de durée de calcul n'a de
+valeur que si elle ne change pas les résultats : un traitement plus rapide mais faux est inutilisable. Le projet
+dans lequel s'inscrit ce rapport étudie quand un moteur distribué (Apache Spark) devient préférable à un traitement
+Python local bien écrit. Cette comparaison n'a de sens que si les deux versions calculent la même chose.
+
+\paragraph{Problématique du projet.} Proposer une configuration de calcul Big Data (nombre de ressources et
+partitionnement) sous contrainte de délai et de ressources consommées, sans modifier la qualité des résultats. Les
+trois questions de recherche sont :
+\begin{itemize}
+  \item \textbf{Q1.} À partir de quelle taille de données Spark devient-il préférable à un traitement Python local
+        correctement optimisé ?
+  \item \textbf{Q2.} À volume fixé, comment le nombre de n\oe uds et le nombre de partitions influencent-ils la durée,
+        la mémoire et les échanges de données ?
+  \item \textbf{Q3.} Une règle de choix de configuration peut-elle réduire les ressources consommées tout en
+        respectant un délai, sur des lots non utilisés pour son réglage ?
+\end{itemize}
+
+\paragraph{Hypothèses.} Reprises du guide du projet, elles sont testées au chapitre~5 (section~\ref{sec:hyp}) :
+\begin{itemize}
+  \item \textbf{H1} (liée à Q2) : le gain apporté par des cœurs supplémentaires n'est pas proportionnel à leur nombre ;
+        on la teste par l'accélération et l'efficacité à volume fixé.
+  \item \textbf{H2} (liée à Q2) : le nombre de partitions de shuffle modifie le coût du traitement ; on la teste à
+        ressources fixées par la durée, les tâches, les octets échangés, la mémoire et le déversement sur disque.
+  \item \textbf{H3} (liée à Q3) : choisir conjointement $p$ et $P$ apporte un avantage par rapport à une configuration
+        fixe et au choix de $p$ seul, sur des lots non utilisés pour le réglage.
+\end{itemize}
+
+\paragraph{Contexte socioéconomique.} Les centres de données ont consommé environ 415~TWh d'électricité en 2024 (environ
+1,5\,\% de la consommation mondiale), et l'Agence internationale de l'énergie projette plus du double, 945~TWh, à l'horizon
+2030~\cite{iea2025}. Une partie de cette demande vient du traitement de données et de l'intelligence artificielle :
+dimensionner un traitement (nombre de c\oe urs, partitions) au plus près du délai exigé est un levier de sobriété
+numérique, et la surveillance de machines (MetroPT-3) comme l'analyse de la consommation d'un logement (UK-DALE) sont des
+traitements répétés sur des volumes qui croissent. Côté compétences, le \emph{Future of Jobs Report 2025} du Forum économique mondial place l'IA et le Big Data parmi
+les compétences dont les employeurs anticipent la plus forte croissance de la demande d'ici 2030~\cite{wef2025} ; il
+s'agit de perspectives déclarées par des employeurs, pas d'une mesure du marché tunisien. Notre étude ne mesure pas l'énergie : elle mesure la durée, la mémoire
+et les secondes-cœur, qui n'en sont qu'un indicateur indirect, et ne chiffre aucune économie.
+
+\paragraph{Travail réalisé dans ce rapport.} Deux étapes, dans cet ordre. \emph{J3} : la version PySpark
+donne-t-elle exactement les mêmes sorties que la référence Python, et comment le démontrer ? Le guide du projet impose
+cette étape (protocole P0) : une configuration dont les résultats sont faux est exclue des configurations admissibles.
+\emph{J4} : une fois l'équivalence établie, mesurer la durée, la mémoire et les échanges de données de Python et de
+Spark sur des volumes croissants (Q1) puis à volume fixé selon le nombre de cœurs et de partitions (Q2).
+\emph{J5} : régler une règle de choix de configuration sur des lots de calibration, puis l'évaluer sur des lots
+réservés (Q3, section~\ref{sec:q3}). \emph{J6} : analyser les limites (chapitre~6).
+
+\paragraph{Périmètre et contributions.} Le périmètre est celui d'un traitement batch sur un seul ordinateur, Spark
+en mode local ; aucune conclusion ne porte sur un réseau de machines. Les contributions sont :
+(i)~le portage en DataFrame et SQL des traitements A et B, pour les deux jeux de données ;
+(ii)~un critère d'équivalence fixé avant les essais et appliqué par fenêtre ;
+(iii)~une suite de tests qui vérifie l'équivalence dans les cas limites et détecte des défauts injectés ;
+(iv)~un journal d'exécution (plans, étapes, tâches) réutilisable pour les mesures ;
+(v)~la liste des essais échoués ; (vi)~un banc de mesure (processus séparé par exécution, ordre aléatoire,
+répétitions, mémoire de pointe, octets échangés) comparant Python mono-processus, Python parallélisé et Spark, avec
+vérification d'équivalence de chaque exécution ; (vii)~les mesures de Q1 et Q2 jusqu'à 28,4~Go ;
+(viii)~une règle de choix de $(p,P)$ évaluée sur des lots réservés, avec ablation et précision de son modèle de durée. Nous ne revendiquons aucune nouveauté algorithmique : le travail consiste à porter
+et à prouver.
+
+\paragraph{Organisation.} Le chapitre~1 pose les fondements, le chapitre~2 situe le travail dans la littérature, le
+chapitre~3 présente les données et la méthode de portage, le chapitre~4 décrit le protocole expérimental, le
+chapitre~5 présente les résultats et les discute question par question, le chapitre~6 expose les limites et les
+perspectives.
+
+% ------------------------------------------------------------------ chapitre 1
+\chapter{Fondements}
+
+\section{Traitement par fenêtres et calcul distribué}
+
+Un traitement batch lit un lot de mesures, calcule des indicateurs par fenêtres temporelles, puis écrit ou collecte
+un résultat compact. Il peut être exécuté par un programme local qui lit les données par blocs, ou par un moteur
+distribué (ici Apache Spark) qui découpe le travail en tâches exécutées en parallèle. Le distribué peut réduire un
+délai ou rendre réalisable un traitement que la mémoire d'une machine ne permet pas, mais son coût comprend aussi le
+démarrage, la coordination et la sérialisation. Une table d'indicateurs de petite taille peut ensuite rester
+analysable avec les outils habituels de Python.
+
+\section{Partitions, tâches et échanges}
+
+Dans Spark, un étage se décompose en tâches, une par partition. Les partitions de lecture se distinguent des
+partitions de shuffle, qui résultent d'une redistribution des données entre étages (par exemple lors d'un
+\code{groupBy}). L'exécution adaptative des requêtes (AQE) peut regrouper des partitions et modifier le plan à
+l'exécution~\cite{sparktuning}. Pour que le réglage du nombre de partitions de shuffle ait un effet mesurable, nous
+désactivons AQE par défaut ; ce choix est consigné avec chaque exécution.
+
+\section{Accélération, efficacité, loi d'Amdahl et passage à l'échelle}
+
+À volume et traitement fixés, l'accélération sur $p$ ressources est $S(p)=T(1)/T(p)$ et l'efficacité $E(p)=S(p)/p$.
+Si une fraction $f$ du travail reste séquentielle (démarrage, coordination, étape centralisée), la loi d'Amdahl
+borne l'accélération :
+\begin{equation}
+  S(p) \le \frac{1}{f + (1-f)/p}.
+  \label{eq:amdahl}
+\end{equation}
+Avec $f=0{,}1$, quatre ressources donnent au plus $S=3{,}08$. Le coût $C=p\,T$ croît dès que $E(p)<1$ : aller plus vite
+coûte alors plus de ressources. Le \emph{size up} observe, à ressources fixes, comment la durée croît avec le volume ;
+c'est l'objet de Q1. Sur une seule machine, la mémoire (16~Go ici) et le disque local bornent le volume qu'on peut
+traiter sans déversement ; le réseau n'intervient pas, ce qui limite la portée de nos mesures (chapitre~6).
+
+\section{Équivalence numérique de deux calculs}
+
+Deux programmes qui additionnent les mêmes nombres dans un ordre différent ne donnent pas toujours le même résultat
+au dernier bit : l'addition en virgule flottante n'est pas associative~\cite{goldberg}. Or Spark répartit une somme
+entre tâches et ne l'évalue pas dans le même ordre que pandas ou NumPy. Exiger l'égalité exacte serait donc à la fois
+faux en principe et fragile en pratique. Nous retenons le critère classique d'une tolérance mixte, absolue et
+relative : une valeur $v$ de Spark est équivalente à la valeur $r$ de la référence si
+\begin{equation}
+  |v - r| \le a_{\mathrm{tol}} + r_{\mathrm{tol}}\,|r|,
+  \qquad a_{\mathrm{tol}} = r_{\mathrm{tol}} = 10^{-9}.
+  \label{eq:tol}
+\end{equation}
+Ces seuils ont été fixés au jalon J1, avant d'avoir vu les résultats Spark. Pour l'écart-type, la référence utilise la
+variance de population (diviseur $n$) ; en Spark, il faut utiliser \code{stddev_pop} et non \code{stddev}
+(diviseur $n-1$). La variance de plusieurs sous-ensembles se fusionne avec une formule numériquement stable, celle de
+Chan, Golub et LeVeque~\cite{chan}.
+
+% ------------------------------------------------------------------ chapitre 2
+\chapter{Travaux liés}
+
+Ce chapitre situe le travail par rapport aux moteurs de traitement, aux travaux sur le réglage de Spark et aux deux
+jeux de données. Les références marquées d'une étoile ($^\star$) ont été retrouvées par recherche et ne sont connues
+ici que par leur résumé. \acompleter{ouvrir chacune, lire résumé, méthode, résultats et limites, puis vérifier
+titre, auteurs, date et revue avant de la citer comme lue}
+
+\section{Moteurs et outils}
+
+Spark est un moteur de calcul distribué généraliste~\cite{zaharia2016}, issu des travaux sur les jeux de données
+distribués résilients~\cite{zaharia2012}. Son module Spark SQL ajoute une interface relationnelle et un optimiseur de
+requêtes~\cite{armbrust2015}, ce qui permet d'exprimer les traitements A et B en DataFrame et en SQL, comme le
+demande le guide du projet. Le format FLAC des enregistrements UK-DALE est un format de compression sans perte
+normalisé~\cite{rfc9639} que Spark ne sait pas lire nativement : le décodage doit être confié à du code Python
+exécuté dans les tâches (chapitre~3).
+
+\section{Allocation de ressources et réglage de Spark}
+
+Plusieurs travaux récents portent sur le choix des ressources et des paramètres de Spark. Flora$^\star$~\cite{flora}
+classe les jobs selon leurs motifs d'accès aux données et en déduit des configurations de cluster ; sur
+180 exécutions Spark, l'écart moyen au choix le plus économique est inférieur à 6~\%. L'évaluation de
+l'autoscaling$^\star$~\cite{autoscaling} ne trouve pas de gain d'efficacité significatif par rapport à des
+allocations statiques sur Google Dataproc Serverless. Li et al.$^\star$~\cite{li2023} proposent un réglage en ligne
+par optimisation bayésienne sous contraintes de durée et de ressources ; Lyu et al.$^\star$~\cite{lyu} règlent chaque
+requête dans l'architecture AQE avec un objectif latence--coût ; Suri et al.$^\star$~\cite{suri} exploitent le plan
+logique pour régler la configuration sans exécuter le job ; Rateike et al.$^\star$~\cite{rateike} estiment durée et
+coût par étage selon le nombre d'exécuteurs ; OptEx$^\star$~\cite{optex} modélise la durée d'un job Spark sous
+contrainte de délai. Ces travaux concernent les questions Q2 et Q3 du projet et les jalons suivants.
+
+\section{Jeux de données}
+
+MetroPT-3~\cite{metropt3uci,veloso2022} contient des mesures réelles de l'unité de production d'air d'un train de
+métro, avec des rapports de pannes mais sans étiquette par ligne. Des travaux récents étudient des règles interprétables
+de prévision de panne sur le jeu voisin MetroPT2$^\star$~\cite{rules} et l'évaluation d'alertes sur MetroPT-3$^\star$~\cite{tahmasebi}. UK-DALE~\cite{kelly2015} fournit la consommation
+électrique de logements britanniques ; la version à 16~kHz, enregistrée en FLAC, donne la tension et le courant
+bruts, qu'une calibration convertit en volts et en ampères.
+
+\section{Positionnement}
+
+Le tableau~\ref{tab:sota} reprend les critères demandés par le guide. Les cellules marquées en rouge sont à remplir
+après lecture complète de chaque article ; elles ne doivent pas être complétées de mémoire.
+
+\begin{table}[htbp]
+\centering\scriptsize
+\caption{Synthèse de l'état de l'art (travaux depuis 2023, sauf OptEx, 2021, donné pour situer la contrainte de délai).}\label{tab:sota}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Travail & Problème traité & Plateforme & Données & Coût de calibration & Métriques & Limites / écart avec ce travail \\
+\midrule
+Flora~\cite{flora} & choix des ressources cloud par classification des jobs & Spark, cloud & \alire & \alire & écart au coût optimal ($<6\,\%$ sur 180 exécutions) & suppose le traitement correct ; pas de contrainte de délai locale \\
+Autoscaling~\cite{autoscaling} & efficacité de l'autoscaling contre allocation statique & Dataproc Serverless & \alire & \alire & efficacité des ressources & \alire \\
+Li et al.~\cite{li2023} & réglage en ligne sous contraintes & Spark & \alire & \alire & \alire & \alire \\
+Lyu et al.~\cite{lyu} & réglage par requête, latence et coût & Spark + AQE & \alire & \alire & latence, coût & \alire \\
+Suri et al.~\cite{suri} & réglage sans exécution à partir du plan & Spark & \alire & aucune exécution du job & \alire & prépublication \\
+Rateike et al.~\cite{rateike} & nombre d'exécuteurs par étage, compromis coût--performance & Spark serverless & TPC-DS, SQLStorm & \alire & coût, ralentissement & \alire \\
+OptEx~\cite{optex} & durée d'un job sous contrainte de délai & Spark & \alire & \alire & \alire & 2021 \\
+Jakobs et al.~\cite{rules} & règles interprétables de prévision de panne & --- & MetroPT2 & --- & \alire & métier, hors configuration de calcul \\
+Tahmasebi~\cite{tahmasebi} & évaluation d'alertes au niveau des événements & --- & MetroPT-3 & --- & \alire & métier, hors configuration de calcul \\
+\midrule
+Ce travail & seuil local/distribué et choix de $(p,P)$ sous délai, après preuve d'équivalence & PySpark local, 1 poste & MetroPT-3, UK-DALE 16~kHz (28,4~Go) & 27 configurations $\times$ 3, 29~min & $T$, $C$, $R$, $G$, mémoire, shuffle & pas de cluster ; une semaine de données \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+D'après les résumés que nous avons lus, ces travaux ne traitent pas de la vérification d'équivalence entre une version
+Python et une version Spark d'un même traitement de capteurs. \acompleter{confirmer après lecture complète des
+articles, et ne pas conclure plus fort}
+La contribution de J3 est donc modeste : une preuve d'équivalence soignée, avec des tests de cas limites, comme étape
+préalable à des mesures de performance. Ce n'est pas une nouveauté démontrée.
+
+% ------------------------------------------------------------------ chapitre 3
+\chapter{Données et méthodes}
+
+\section{Les deux traitements}
+
+\paragraph{Traitement A (agrégation par fenêtres).}
+Sur MetroPT-3, fenêtres fixes de 5 minutes ; pour chacun des sept capteurs analogiques, effectif, moyenne,
+maximum et écart-type de population. Sur UK-DALE, fenêtres d'une seconde (16\,000 échantillons) ; avec $u$ la tension en volts
+et $i$ le courant en ampères après calibration,
+\begin{equation}
+  U_{\mathrm{eff}}=\sqrt{\frac{\sum u^2}{n}},\qquad
+  I_{\mathrm{eff}}=\sqrt{\frac{\sum i^2}{n}},\qquad
+  P_{\mathrm{moy}}=\frac{\sum u\,i}{n}.
+\end{equation}
+Les sommes sont calculées par fenêtre ; la moyenne globale se calcule avec $\sum s_j/\sum n_j$ et non avec une
+moyenne de moyennes locales.
+
+\paragraph{Traitement B (variables temporelles pour la fouille de données).}
+À partir des fenêtres du traitement A : variation par rapport à la fenêtre précédente (calculée seulement si cette
+fenêtre existe exactement un pas plus tôt, sinon la valeur reste manquante), moyenne historique pondérée par
+l'effectif sur les fenêtres strictement antérieures, et une grille complète où chaque fenêtre manquante reste une
+ligne identifiable. L'historique se définit en durée (nombre de fenêtres de la grille) et jamais en nombre de
+lignes, car les séries comportent des trous. La fenêtre courante est exclue de son propre historique : il n'y a
+aucune fuite du futur.
+
+\section{Correspondance entre la référence Python et Spark}
+
+Chaque brique de la référence Python a un équivalent Spark qui applique la même règle ; la référence reste la vérité
+de comparaison.
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+Notion & Référence Python (J2) & Version Spark (J3) \\
+\midrule
+Fenêtre MetroPT-3 & \code{dt.floor("5min")} & \code{floor(unix_timestamp / 300) * 300}, borne basse incluse \\
+Écart-type & \code{m2 / n} (diviseur $n$) & \code{stddev_pop}, jamais \code{stddev} \\
+Valeur illisible, vide ou NaN & \code{to_numeric(errors="coerce")} & \code{cast("double")} avec ANSI désactivé, NaN ramené à NULL \\
+Lecture par blocs & \code{read_csv(chunksize=...)} & partitions de fichier Spark \\
+Décodage FLAC & blocs \code{soundfile} & \code{mapInPandas} : chaque tâche lit son bloc par \code{seek} \\
+Fenêtre UK-DALE & \code{(debut + i) // 16000} & \code{sample_idx DIV 16000}, blocs alignés sur les fenêtres \\
+Grille complète (B) & \code{reindex(RangeIndex)} & jointure externe avec \code{explode(sequence(min, max))} \\
+Variation (B) & \code{x - x.shift(1)} & \code{x - lag(x, 1)} \\
+Historique pondéré (B) & somme glissante des $h$ valeurs antérieures & \code{sum(...) OVER (ROWS BETWEEN h PRECEDING AND 1 PRECEDING)} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Réglages de session nécessaires à l'équivalence}
+
+\begin{itemize}
+  \item \textbf{Fuseau UTC} : les horodatages du CSV n'ont pas de fuseau et sont utilisés tels quels, comme en
+        Python. Sans ce réglage, les bornes de fenêtres bougeraient avec le fuseau du poste.
+  \item \textbf{ANSI désactivé} : Spark 4 l'active par défaut et ferait échouer le calcul sur une valeur illisible
+        au lieu de la traiter comme manquante~\cite{sparkansi}.
+  \item \textbf{Politique de dates} : un horodatage illisible donne NULL ; la ligne est écartée et comptée.
+  \item \textbf{AQE désactivé} : le nombre de partitions de shuffle a alors un effet réel.
+\end{itemize}
+
+\section{Décodage distribué du FLAC}
+
+Spark ne lit pas le FLAC. Le fichier est découpé en blocs alignés sur des multiples de 16\,000 échantillons, de sorte
+qu'une fenêtre ne soit jamais coupée entre deux tâches ; chaque tâche \code{mapInPandas} lit son bloc par
+\code{seek} avec \code{soundfile}, applique la calibration en SQL, puis Spark agrège par fenêtre
+(figure~\ref{fig:ukdale}). Aucun fichier intermédiaire n'est écrit et le fichier n'est jamais chargé en entier en
+mémoire. Un mode « pré-agrégé » renvoie des sommes partielles par bloc plutôt que les échantillons.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  node distance=7mm,
+  box/.style={draw,rounded corners=2pt,align=center,minimum height=9mm,font=\small,fill=black!4,inner sep=4pt},
+  >={Stealth[length=2.2mm]}]
+  \node[box] (a) {Liste de tâches\\(fichier, début, taille)};
+  \node[box,right=of a] (b) {\code{mapInPandas}\\décodage FLAC};
+  \node[box,right=of b] (c) {Spark SQL\\calibration, fenêtre};
+  \node[box,right=of c] (d) {\code{groupBy}\\$n$, $\sum i^2$, $\sum u^2$, $\sum u\,i$};
+  \draw[->] (a)--(b);
+  \draw[->] (b)--(c);
+  \draw[->] (c)--(d);
+\end{tikzpicture}
+\caption{Traitement A de UK-DALE en Spark : une tâche par bloc, une agrégation Spark par fenêtre.}
+\label{fig:ukdale}
+\end{figure}
+
+\section{Règles de qualité communes}
+
+Les règles de J1 et J2 sont reprises sans changement : aucune ligne n'est supprimée automatiquement, une fenêtre vide
+n'est jamais remplie ni interpolée, la dernière fenêtre incomplète est conservée avec son effectif réel, et la
+calibration UK-DALE est appliquée avant tout calcul. Le coefficient de déphasage de la calibration n'est pas utilisé,
+comme en J2. La fonction de comparaison est celle de J2, sans modification.
+
+\section{Données}
+
+\paragraph{MetroPT-3.} Source : dépôt UCI (jeu 791)~\cite{metropt3uci}, licence CC BY 4.0 selon la fiche, article de
+description~\cite{veloso2022} ; téléchargé le 10/11/2026 par navigateur lors de l'audit J1. Le fichier
+\code{MetroPT3(AirCompressor).csv} pèse 218\,300\,507 octets (SHA-256 \code{db30ccb4}\ldots{}\code{793e24}, identique à celui de la fiche
+J1) et contient 1\,516\,948 lignes et 16 colonnes : l'horodatage et 15 variables, dont sept signaux analogiques
+(TP2, TP3, H1, DV\_pressure, Reservoirs, Oil\_temperature, Motor\_current) utilisés par le traitement A. Il couvre du
+01/02/2020 au 01/09/2020 (03\,:59\,:50). Le pas de temps médian est de 10~s (la fiche annonçait 1~Hz) ; le fichier
+compte 331 pas supérieurs à 60~s, dont un d'environ 48~h, soit une couverture d'environ 82~\% (estimation de J1) : ces
+trous expliquent les 10\,610 fenêtres manquantes du traitement B. L'audit J1 ne trouve aucune valeur manquante, aucun
+doublon ni horodatage non croissant ; de petites pressions négatives (minimum $-0{,}032$~bar sur TP2) sont conservées.
+
+\paragraph{UK-DALE.} Source : UKERC / CEDA, DOI 10.5286/UKERC.EDC.000002, article de
+description~\cite{kelly2015}, licence CC BY 4.0. Le fichier utilisé est \code{vi-1363392000_236972.flac}
+(197\,105\,625 octets, soit environ 188~Mio), FLAC 24 bits à 16\,000~Hz avec deux canaux, téléchargé le 12/11/2026 lors
+de l'audit J1. Son empreinte SHA-256 est \code{9351820e}\ldots{}\code{9a5e8c}. Pour les exécutions de J3, le fichier a été
+retéléchargé le 27/11/2026 depuis le catalogue CEDA, dans le dossier \code{house_1/2013/wk11}, et son empreinte
+est identique à celle de J1. Cela lève le point resté ouvert en J1 : le fichier provient bien du logement~1, auquel
+s'applique la calibration \code{calibration_house_1.cfg} (125 octets, SHA-256 \code{0cc63130}\ldots{}\code{bc17}). L'horodatage
+n'est pas dans le fichier : le début se déduit du nom (temps Unix 1\,363\,392\,000, soit le 16/03/2013 à 00\,:00 UTC) et
+le pas est de $1/16\,000$~s. Le signal compte 57\,593\,173 échantillons par canal (3\,599,57~s) : 3\,599 fenêtres d'une
+seconde complètes et une dernière fenêtre incomplète de 9\,173 échantillons, conservée avec son effectif réel, soit
+3\,600 fenêtres. La calibration donne $1{,}90101\times10^{-7}$~V et $4{,}92243\times10^{-8}$~A par pas du convertisseur ;
+le coefficient de déphasage ($-2{,}92556$) n'est pas appliqué. Après calibration, la tension efficace globale est de
+243{,}3~V et le courant efficace de 1{,}06~A. Ce sont des ordres de grandeur plausibles pour un secteur et un usage
+domestique, mais la valeur de 243~V reste à discuter, comme le signale la fiche J1 ; c'est un contrôle de
+plausibilité, pas une preuve de l'association des canaux (canal~0 = tension, canal~1 = courant).
+Pour situer cette valeur : le règlement britannique sur la sécurité et la qualité de l'électricité fixe la
+tension déclarée d'une alimentation basse tension à 230~V, avec une variation admise de $+10\,\%$ à $-6\,\%$~\cite{esqcr2002}, soit
+de 216,2 à 253~V ; 243,3~V est dans cet intervalle. Ceci rend la valeur plausible pour le réseau britannique, mais ne
+prouve toujours pas l'association des canaux.
+
+\paragraph{Volumes UK-DALE de J4.} Pour les mesures de volume, nous avons téléchargé depuis CEDA la semaine
+\code{house_1/2013/wk12} le 29/11/2026. Le dossier contient 1\,732 fichiers FLAC : des fichiers horaires d'environ
+195~Mo et, pendant certaines heures, de nombreux fichiers d'environ une minute (3~Mo). Nous n'avons gardé que les
+fichiers horaires : \textbf{141 fichiers, 28,4~Go} (26,4~Gio ; environ 201~Mo par fichier en moyenne), répartis entre le 18/03/2013 00\,:00 et le 24/03/2013 23\,:00 (UTC),
+soit \textbf{507\,202} fenêtres d'une seconde au volume complet. Des heures manquent (une liste d'adresses
+introuvables ou non téléchargées est conservée), donc la série présente des trous ; chaque fichier est traité comme
+une série indépendante. Les volumes de $V$ fichiers sont les $V$ premiers fichiers par ordre chronologique. Le fichier
+de J3 (semaine 11) et ceux de J4 (semaine 12) sont différents : l'équivalence de J3 est vérifiée sur un fichier de la
+semaine~11, et chaque exécution de J4 est de nouveau comparée à sa référence. Manifeste des fichiers retenus : premier fichier \code{vi-1363564800_761928.flac}, dernier
+\code{vi-1364166000_446817.flac}, 141 fichiers, 28\,354\,292\,304 octets (fichiers FLAC seuls ; 28\,354\,292\,429 avec le fichier de calibration de 125 octets) ; la liste complète avec les empreintes SHA-256 est dans le
+dossier des résultats.
+
+\paragraph{Séparation des jeux.} Les deux jeux sont traités séparément et ne sont jamais fusionnés ; leurs durées
+ne doivent pas être comparées comme si leurs traitements étaient identiques.
+
+
+\chapter{Protocole expérimental}
+
+\section{Matériel et versions}
+
+\paragraph{Matériel et environnement.} Aucun cluster : Spark en mode local (\code{local[p]}), donc toutes les durées
+sont celles d'un parallélisme local et ne valident aucun réseau de machines. Trois postes Windows interviennent, et
+leurs résultats ne sont jamais mélangés.
+\emph{(1) Référence Python (J1 et J2)} : Intel Core i7-12650H, 32~Go de RAM, Python 3.14, Java Temurin 17.0.21 ; les
+CSV de référence de J2 ont été produits sur ce poste.
+\emph{(2) Exécutions Spark de J3} : AMD Ryzen 7 7435HS (8 cœurs, 16 processeurs logiques), 27,7~Go de mémoire
+utilisable, SSD d'environ 1~To, Python 3.13.3, Java 21.0.6. L'équivalence est donc vérifiée entre des résultats Python
+et Spark obtenus sur deux machines différentes, ce qui renforce la conclusion : le résultat ne dépend pas du poste.
+Ce poste a aussi servi aux essais préliminaires de J4 (volume d'un fichier) décrits au chapitre~5.
+\emph{(3) Mesures principales de J4 (Q1, Q2, Q3)} : un troisième poste, celui qui héberge les 28,4~Go de données.
+Processeur AMD Ryzen 5 7535HS (6 c\oe urs, 12 threads, 3,3~GHz de base, jusqu'à 4,55~GHz en pointe, 19~Mo de cache),
+16~Go de mémoire DDR5-4800. Le processeur graphique (NVIDIA GeForce RTX 4060 Laptop) n'est pas utilisé par les
+traitements. Spark y dispose donc au plus de 12 threads, et nos mesures utilisent $p\le 4$.
+Stockage : deux SSD M.2 de 512~Go (Patriot P320 et WD PC SN740). Système : Windows 11 Famille (version 10.0.26300).
+Python 3.14.0 et Java OpenJDK 21.0.8.
+Les durées des trois postes ne sont pas comparables entre elles.
+
+\paragraph{Logiciels.} PySpark 4.3.0, pandas 2.3.3, pyarrow 26.0.1, numpy 2.3.5 et soundfile 0.14.0 (versions
+de l'audit J1) ; versions exactes dans \code{requirements.txt}. Le dépôt est celui du groupe (branches \code{main}
+pour J1, \code{master} pour J2, \code{j3-pyspark} pour J3, \code{j4-benchmark} pour J4). Les dépendances
+ajoutées pour J4 (psutil, matplotlib) sont dans \code{requirements_j4.txt}.
+
+\paragraph{Protocole d'équivalence (P0).} Pour chaque jeu et chaque traitement : (1)~la référence Python produit un
+CSV de résultats (\code{results/}) ; (2)~la version Spark produit son CSV (\code{results/spark/}) sur le même
+fichier ; (3)~les deux sont comparés après tri par clé de fenêtre, avec la règle~\eqref{eq:tol}. L'équivalence exige,
+dans l'ordre : mêmes clés et même nombre de lignes ; mêmes colonnes ; valeurs dans la tolérance (deux valeurs
+manquantes sont égales, une valeur manquante contre un nombre ne l'est pas) ; mêmes compteurs de qualité (lignes
+lues, horodatages illisibles, valeurs invalides, première et dernière date). Nous rapportons l'écart absolu maximal et
+la « tolérance utilisée », plus grand rapport $|v-r|/(10^{-9}+10^{-9}|r|)$, qui doit rester inférieur ou égal à 1.
+
+
+\section{Protocole de mesure (J4)}
+
+\paragraph{Méthodes comparées.}
+\textbf{B0} : Python, un seul processus, qui traite les fichiers l'un après l'autre avec le même calcul que la
+référence J2 ; \textbf{B0par} : le même code sur $p$ processus (un fichier par tâche) ; \textbf{Spark} : \code{local[p]},
+$P$ partitions de shuffle, décodage FLAC distribué par blocs de $Q=60$ fenêtres, AQE désactivé. Avec $p=1$, c'est
+la référence \textbf{B1} du guide (Spark sur un seul nœud) ; elle est mesurée dans Q2. B0par est
+la comparaison la plus exigeante pour Q1 : c'est ce qu'un « Python local correctement optimisé » peut faire sans
+Spark. Les deux familles décodent le FLAC en Python : la différence de durée ne vient donc pas d'un décodeur plus
+rapide d'un côté.
+
+\paragraph{Mesures.} Chaque exécution est un processus séparé. Nous relevons la durée du traitement (après la
+création de la session Spark ; la durée totale avec le démarrage de la JVM est aussi enregistrée), la mémoire de pointe
+de l'arbre de processus (échantillonnage par \code{psutil}), les nombres de jobs, d'étapes et de tâches, et, par
+l'interface REST de Spark, les octets lus, écrits en shuffle et déversés sur disque. Les exécutions sont mises dans
+un ordre aléatoire à l'intérieur de chaque répétition (graine \code{20260301}), avec trois répétitions (cinq pour le seuil de Q1 à 20, 24 et 28 fichiers
+et pour les lots de test de Q3 sur 4, 8 et 16 fichiers) ; nous rapportons la médiane et l'étendue (minimum--maximum), pas le meilleur essai. Une exécution dépassant 900~s serait
+comptée comme échec.
+
+\paragraph{Écarts au guide, assumés.} (1)~\emph{Parquet} : les guides demandent de stocker les données préparées et
+les sorties en Parquet. Nos mesures partent des fichiers FLAC (périmètre « depuis les données brutes » du guide,
+protocole P2), car le décodage est l'étape dominante (section~\ref{sec:q2}) et c'est elle qu'il fallait mesurer ;
+la sortie est une petite table (au plus 507\,202 lignes) écrite en CSV. Nous ne rapportons donc ni octets préparés ni
+périmètre « depuis les données préparées » (chapitre~6).
+(2)~\emph{AQE} : B2, B3 et B4 sont comparées avec la même politique (AQE désactivé), ce que le guide exige ; mais le
+guide demande aussi une comparaison opérationnelle avec AQE activé, que nous n'avons faite que pour une configuration
+(section~\ref{sec:q3}). (3)~\emph{Journal d'événements} : \code{spark.eventLog.enabled} n'est pas activé ; les
+compteurs (étapes, tâches, octets de shuffle, déversement) sont relevés par l'interface REST de Spark pendant chaque
+exécution, et les plans physiques sont écrits avec chaque résultat.
+
+\paragraph{Équivalence de chaque exécution.} Chaque exécution B0par ou Spark est comparée à la référence B0 du même
+volume, clé = (fichier, fenêtre), avec la même tolérance qu'au protocole P0. Une exécution en écart serait exclue des
+résumés et signalée ; une exécution qui échoue est conservée dans le fichier brut.
+
+\paragraph{Q1 : volume.} Volumes de 1, 2, 4, 8, 16, 20, 24, 28 et 32 fichiers consécutifs, puis les 141 fichiers disponibles (le
+rapport entre le plus grand et le plus petit volume dépasse 100, le guide exige au moins quatre), avec $p=4$ et $P=16$
+pour Spark, $p=4$ pour B0par.
+
+\paragraph{Q2 : cœurs et partitions.} Volume fixé à 16 fichiers, $p\in\{1,2,4\}$ et $P\in\{16,64,256\}$ pour Spark
+(neuf combinaisons), plus la référence B0. Le terme « nœuds » du sujet est interprété comme le nombre de cœurs du
+mode local : c'est une limite à garder en tête.
+
+\paragraph{Q3 : règle de choix.} Les lots de réglage sont les fichiers 1 à 4 (volumes de 1, 2 et 4 fichiers) ; les
+lots de test sont pris à partir du fichier 9 (volumes de 4, 8 et 16 fichiers), jamais utilisés pour le réglage. La
+règle est figée avant l'évaluation : sur les lots de réglage, une droite $T(V)=a+bV$ par configuration $(p,P)$ ;
+choix, pour un volume $V$ et un délai $L$, de la configuration de coût minimal $p\,T$ dont la durée prédite, majorée
+d'une marge, respecte $L$. Elle est comparée à B2 ($p$ et $P$ fixes réglés sur la calibration), B3 (choix de $p$
+seul) et B4 (choix conjoint), plus une variante B2 avec exécution adaptative des requêtes (\code{spark_aqe} : $p=4$,
+$P=64$, AQE activé) sur les volumes de test, par le gain relatif de ressources $G$ et le taux de respect du délai $R$ du guide.
+Valeurs fixées dans le code avant les mesures de test : marge $m=15\,\%$ et délais $L\in\{15,20,30,45,60\}$~s.
+Le guide demande de calibrer $m$ sur des erreurs de validation. Nous ne l'avons pas fait avant le test : $15\,\%$ est
+une valeur prudente choisie a priori. Le contrôle a posteriori sur la seule calibration (droite ajustée sur 1 et
+2 fichiers, prédiction à 4 fichiers) donne une sous-estimation d'au plus $2{,}8\,\%$ : une marge calibrée ainsi aurait
+été d'environ $3\,\%$, donc plus faible que celle retenue (section~\ref{sec:q3}). Les
+neuf configurations sont toutes candidates. Le coût de calibration est compté : 27 configurations (volume $\times\ p\times P$)
+répétées trois fois, soit environ 29~minutes de calcul (3\,700 secondes-cœur, hors démarrage de la JVM) ; l'ajustement des droites et la
+sélection sont instantanés et n'ont pas été chronométrés. B0 (Python mono-processus) est aussi rapporté comme référence, bien que la règle ne le propose pas
+comme candidat. Un second jeu de lots de test, \code{q3_big}, vérifie la généralisation à un volume plus grand : 32
+fichiers (fichiers 25 à 56, disjoints du réglage et du premier test), trois répétitions, délais $L\in\{60,90,120,180,240\}$~s
+fixés avant les mesures ; ce volume est huit fois le plus grand volume de calibration.
+
+\paragraph{Protocole distribué (non exécuté).} Le sujet prévoit une comparaison sur plusieurs nœuds. Nous n'en disposons
+pas ; voici ce qu'il faudrait faire, sans l'avoir exécuté : déployer le même code avec \code{--master spark://} sur $2$ puis
+$4$ machines de même type, fixer la mémoire et les cœurs par nœud, rejouer les campagnes Q2 et Q3 aux mêmes volumes, relever
+en plus le volume de shuffle échangé par le réseau et le temps de lecture distante des fichiers, et refaire la calibration,
+car les droites de Q3 ne se transposent pas d'un nombre de nœuds à un autre. Aucun résultat de ce rapport ne s'appuie sur
+ce protocole.
+
+
+\chapter{Résultats et discussion}
+
+
+
+\section{Équivalence Python/Spark sur les vrais fichiers (J3)}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}ll>{\raggedright\arraybackslash}Xccc@{}}
+\toprule
+Jeu & Trait. & Fenêtres (Python = Spark) & Écart abs. max & Tolérance utilisée (max) & Verdict \\
+\midrule
+MetroPT-3 & A & 50\,782 & $4{,}3\times10^{-14}$ & $1{,}7\times10^{-5}$ & équivalent \\
+MetroPT-3 & B & 61\,392, dont 10\,610 manquantes & $7{,}1\times10^{-14}$ & $5{,}7\times10^{-5}$ & équivalent \\
+UK-DALE & A & 3\,600 & $0$ & $0$ & équivalent \\
+UK-DALE & B & 3\,600, dont 0 manquante & $3{,}7\times10^{-13}$ & $3{,}4\times10^{-4}$ & équivalent \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Le plus grand écart (quelques $10^{-13}$) est environ $10^{4}$ fois plus petit que la tolérance. Le traitement A de
+UK-DALE est identique bit à bit : les deux versions additionnent les mêmes valeurs calibrées. L'écart du traitement B
+vient de l'ordre de sommation des sommes glissantes. Les compteurs de qualité de Spark coïncident avec ceux de J2
+sur les champs communs. Le rapport de qualité de J2 enregistré dans le dépôt provient d'une version plus ancienne du
+code (sans le champ \code{excluded_total}) : la comparaison porte sur les champs qu'il contient. Un point d'honnêteté :
+la vérification UK-DALE utilise les mêmes formules que la référence ; elle contrôle l'indexation, les frontières et la
+parallélisation, pas la physique.
+
+\section{Tests d'équivalence}
+
+La suite complète a donné 137 tests réussis et 3 ignorés ; les trois tests ignorés étaient ceux de UK-DALE sur le
+vrai fichier, absent à ce moment-là. Une fois le fichier en place, les 6 tests sur les vrais fichiers réussissent
+(comparaison aux CSV de J2 sur MetroPT-3 et sur UK-DALE, dans les deux modes d'agrégation). Un test supplémentaire
+vérifie le journal d'exécution.
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.4cm}r>{\raggedright\arraybackslash}X@{}}
+\toprule
+Fichier de tests & Tests & Ce qui est couvert \\
+\midrule
+\code{test_spark_metropt3.py} & 20 & borne exacte (10:05:00), fenêtre coupée entre deux partitions de lecture,
+  dernière fenêtre incomplète, trous, doublons, valeurs invalides (texte, vide, « NaN »), horodatages illisibles,
+  lignes en désordre, fenêtre constante, stabilité numérique, formats de date \\
+\code{test_spark_ukdale.py} & 27 & vrais fichiers FLAC 24 bits, tailles de blocs et nombres de tâches variés, fenêtre
+  incomplète, extrait limité en durée, deux fichiers, calibration, signal connu (230~V, 5~A, 920~W), canaux inversés,
+  rejet d'une fréquence ou d'un nombre de canaux incorrect \\
+\code{test_spark_datamining.py} & 16 & grille complète, fenêtres manquantes visibles, historique défini en durée et non
+  en nombre de lignes, moyenne pondérée, aucune fuite du futur, plusieurs fichiers indépendants \\
+\code{test_spark_real_data.py} & 6 & comparaison aux CSV de J2 sur les vrais fichiers \\
+\code{test_spark_diagnostics.py} & 1 & journal d'exécution (plans, étapes, tâches) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Le résultat ne dépend ni du nombre de partitions de shuffle (essais avec 1, 7 et 64), ni du découpage du fichier en
+partitions de lecture : l'exemple du guide, deux partitions $[60, 62]$ et $[64, 66, 68]$ dans la même fenêtre, donne
+bien une moyenne de 64 et non 63,5. Pour vérifier que les tests détectent de vraies erreurs, cinq défauts ont été
+injectés volontairement dans le code Spark : écart-type d'échantillon à la place de l'écart-type de population,
+plancher remplacé par un arrondi, moyenne historique faussée, historique incluant la fenêtre courante, somme
+$u\,i$ remplacée par $u\,u$. Chacun a fait échouer au moins un test.
+
+\section{Journal d'exécution}
+
+Le guide demande d'examiner le plan et les journaux : partitions de lecture, étapes, shuffle et nombre de tâches.
+Chaque exécution écrit désormais les plans physiques et les compteurs de jobs, d'étapes et de tâches.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Exécution (A puis B) & Jobs & Étapes & Tâches & Tâches en échec \\
+\midrule
+MetroPT-3 (\code{local[*]}, 16 partitions de shuffle, AQE désactivé) & 13 & 38 & 473 & 0 \\
+UK-DALE, 1 fichier (mêmes réglages) & 11 & 45 & 773 & 0 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Les durées de ces exécutions sont de 21,5~s (A) et 10,4~s (B) pour MetroPT-3, et de 64,3~s (A) et 5,7~s (B) pour
+UK-DALE. Elles sont indicatives : un seul essai, sans répétition, et elles ne servent qu'à vérifier que les exécutions
+sont réalisables ; les mesures répétées sont dans les sections suivantes. Les octets échangés sont maintenant relevés à chaque exécution de J4 (section~\ref{sec:q2}).
+
+\section{Essais échoués}
+
+Aucune configuration Spark n'a produit de résultat faux sur les vrais fichiers. Quinze anomalies, détectées par les
+tests ou lors de l'installation, sont consignées avec leur cause et leur correction dans le fichier
+\code{docs/essais_echoues.md}. Les principales : mode ANSI actif par défaut en Spark 4 ; \code{stddev} au lieu de
+\code{stddev_pop} ; premier et dernier horodatage dépendant du fuseau de la machine ; test d'égalité exacte rendu
+faux par l'ordre de sommation ; indicateur d'écart relatif trompeur (division par une référence proche de zéro),
+remplacé par la tolérance utilisée ; rapport de qualité de J2 produit par une version plus ancienne du code.
+
+
+\section{Q1 : à partir de quelle taille Spark est-il préférable ?}\label{sec:q1}
+
+\subsection*{Essais préliminaires}
+Sur un fichier (environ 0,2~Go, poste de J3), Python mono-processus (B0) traite le fichier en 2,8~s ; le meilleur
+Spark (deux cœurs) demande 11,6~s. Spark ralentit au-delà de deux cœurs : environ 20~s avec 8 cœurs, 34~s avec 16, et
+64~s avec \code{local[*]} (mesure de J3). Un nombre de partitions de shuffle plus grand ralentit aussi. Sur MetroPT-3,
+B0 prend 5,3~s et Spark (4 cœurs) 13,3~s. Ces essais indiquent déjà que, à petit volume, Spark ne rattrape pas Python.
+
+\paragraph{Effet de la taille des blocs de lecture $Q$ (protocole P2).} Le décodage dominant (section~\ref{sec:q2}), le
+guide conseille d'étudier le découpage en lecture plutôt que $P$. Sur un fichier (poste de J3, $p=4$, $P=16$, trois
+répétitions), nous avons fait varier la taille des blocs de décodage (tableau~\ref{tab:qeffect}). Les écarts sont de
+l'ordre de 3~s pour une durée de 10 à 14~s : sur un seul fichier, $Q$ joue peu, et les blocs les plus gros (moins de
+tâches) sont un peu plus rapides. Cette mesure ne porte que sur 0,2~Go et n'a pas été refaite à grand volume ; $Q=60$
+a été gardé pour toutes les mesures de J4.
+
+\begin{table}[ht]
+\centering\small
+\caption{Effet de la taille des blocs de lecture $Q$ (un fichier UK-DALE, poste de J3, Spark $p=4$, $P=16$, 3 répétitions ; B0 : 2,8~s).}\label{tab:qeffect}
+\begin{tabular}{@{}rrr@{}}
+\toprule
+$Q$ (fenêtres par bloc) & Durée médiane (s) & Tâches \\
+\midrule
+10   & 13,7 & 119 \\
+30   & 13,6 & 119 \\
+60   & 13,8 & 119 \\
+300  & 13,0 & 119 \\
+900  & 10,6 & 107 \\
+3\,600 & 11,5 & 6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{Mesures répétées jusqu'à 28,4~Go}
+Le tableau~\ref{tab:q1} donne les durées médianes de traitement (minimum--maximum ; trois répétitions, cinq pour 20, 24 et 28 fichiers) et la
+mémoire de pointe. Sur les 414 exécutions de J4, 413 ont abouti et une a échoué : la deuxième répétition de Spark à 24 fichiers
+(\code{q1_files-ukdale_files-spark-s24-p4-P16-w60-r2}), dont le journal ne contient que des messages d'arrêt de
+processus (« SUCCESS: The process \dots{} has been terminated »). Nous n'avons pas établi la cause ; une interruption
+manuelle ou un arrêt externe est probable, la durée de 63~s étant loin du délai maximal de 900~s. L'exécution est conservée
+dans le fichier brut et exclue des statistiques : la médiane de Spark à 24 fichiers repose donc sur quatre répétitions valides ; aucune des 356 exécutions comparées n'est en écart d'équivalence (57 exécutions B0
+servent de référence, une exécution est sans objet).
+
+\begin{table}[ht]
+\centering\small
+\caption{Q1 : durée médiane en secondes (min--max) selon le volume ; 3 répétitions, 5 pour 20, 24 et 28 fichiers
+(fenêtres : environ 3\,600 par fichier). Spark à 24 fichiers : 4 répétitions valides. Spark : $p=4$, $P=16$ ; B0par : $p=4$.}\label{tab:q1}
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+Fichiers (Go) & Fenêtres & B0 (1 processus) & B0par (4 processus) & Spark (4 cœurs) \\
+\midrule
+1 (0,2) & 3\,599 & 2,9 (2,8--3,3) & 3,7 (3,7--3,8) & 14,5 (14,3--15,0) \\
+2 (0,4) & 7\,199 & 5,7 (5,6--5,7) & 4,1 (4,0--4,5) & 16,0 (15,8--16,3) \\
+4 (0,8) & 14\,398 & 11,8 (11,0--13,5) & 5,1 (4,6--5,2) & 19,9 (18,9--20,3) \\
+8 (1,6) & 28\,797 & 25,0 (23,7--25,1) & 8,9 (8,4--9,2) & 28,3 (28,1--28,6) \\
+16 (3,2) & 57\,593 & 44,5 (44,0--48,6) & 15,9 (15,5--17,2) & 47,1 (45,5--47,4) \\
+20 (4,0) & $\approx$72\,000 & 56,3 (55,7--64,3) & 19,0 (18,6--19,5) & 54,1 (53,4--60,3) \\
+24 (4,8) & $\approx$86\,400 & 67,6 (66,7--76,6) & 22,7 (22,4--23,4) & 63,3 (63,1--64,1) \\
+28 (5,6) & $\approx$100\,800 & 79,4 (77,9--84,5) & 26,1 (25,4--27,4) & 74,2 (72,7--81,4) \\
+32 (6,4) & 115\,188 & 89,1 (88,2--95,0) & 33,8 (32,9--34,0) & 82,7 (80,3--84,9) \\
+141 (28,4) & 507\,202 & 467,6 (455,9--468,2) & 144,1 (143,6--145,6) & 343,1 (338,2--364,7) \\
+\midrule
+\multicolumn{2}{l}{Mémoire de pointe (volume complet)} & 164~Mo & 538~Mo & 1\,720~Mo \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\figimage{fig_Q1_volume.png}{0.85}{Q1 : durée selon le volume (médiane et étendue de 3 exécutions, 5 pour 20, 24 et 28 fichiers ; durée en échelle logarithmique). La courbe « B0 Python (4 processus) » correspond à B0par.}{fig:q1}
+
+\subsection*{Discussion}
+\begin{itemize}
+  \item \textbf{Contre Python mono-processus.} Spark est plus lent à 16 fichiers (47,1~s contre 44,5~s) et plus rapide à 20
+        (54,1~s contre 56,3~s, soit $-4\,\%$, les étendues se chevauchant), 24 ($-6\,\%$, étendues séparées), 28
+        ($-7\,\%$) et 32 fichiers (82,7~s contre 89,1~s). Le croisement est donc \emph{mesuré} entre 16 et 20 fichiers, soit
+        3 à 4~Go ; une interpolation linéaire entre ces deux points le place vers 18 fichiers, soit environ 3,6~Go. Près du
+        seuil, la différence est petite devant la dispersion des répétitions. À 28,4~Go, Spark est $1{,}36$ fois plus rapide
+        (343~s contre 468~s).
+  \item \textbf{Contre Python parallélisé.} B0par est plus rapide que Spark à tous les volumes mesurés, de 1 fichier
+        à 28,4~Go : à 28,4~Go, 144~s contre 343~s ($2{,}4$ fois plus rapide). Sur cette machine, la réponse
+        à Q1 dépend donc de la référence : il existe un seuil (entre 16 et 20 fichiers, soit 3 à 4~Go) contre un Python à un cœur, il n'existe
+        pas de seuil mesuré contre un Python qui utilise les mêmes cœurs.
+  \item \textbf{Pente et coût fixe.} Au-delà de quelques fichiers, B0 coûte environ 2,8~s par fichier jusqu'à 32 fichiers et 3,5~s au-delà, Spark environ
+        2,3~s par fichier plus un coût fixe d'environ 12~s (14,5~s pour un fichier),
+        B0par environ 1,0~s par fichier. L'accélération de B0par sur B0 est de $3{,}2$ à 28,4~Go, soit une efficacité de
+        0,81 sur 4 processus.
+  \item \textbf{Ressources.} Le coût en secondes-cœur ($p\times T$) à 28,4~Go est de 468 pour B0, 576 pour B0par et
+        1\,372 pour Spark ; la mémoire de pointe de Spark (1,7~Go) est dix fois celle de B0. Spark est plus rapide que
+        B0 mais pas moins coûteux.
+  \item \textbf{Ce que la mesure ne dit pas.} Elle porte sur $p=4$ et $P=16$ ; le seuil et la pente de Spark
+        dépendent de ces choix (Q2). Les deux versions décodent le FLAC en Python : l'effet du décodage est commun et
+        n'avantage pas une famille. Spark n'est pas testé sur plusieurs machines, là où son intérêt principal (données
+        qui ne tiennent pas sur un disque ou une machine) apparaîtrait.
+\end{itemize}
+
+\section{Q2 : effet des cœurs et des partitions à volume fixé}\label{sec:q2}
+
+Volume : 16 fichiers (environ 3~Go, 57\,593 fenêtres). Trente exécutions : B0 (3) et Spark sur neuf combinaisons
+$(p,P)$ (27), toutes réussies et équivalentes.
+
+\begin{table}[ht]
+\centering\small
+\caption{Q2 : Spark à 16 fichiers, durée médiane (min--max, 3 répétitions), accélération $S=T(1)/T(p)$, efficacité
+$S/p$, coût $p\,T$, tâches et octets écrits en shuffle.}\label{tab:q2}
+\begin{tabular}{@{}rrrrrrrr@{}}
+\toprule
+$P$ & $p$ & $T$ (s) & $S$ & $S/p$ & $p\,T$ (s-cœur) & Tâches & Shuffle (Mo) \\
+\midrule
+16  & 1 & 120,8 (120,2--123,4) & 1,00 & 1,00 & 120,8 & 92   & 4,2 \\
+16  & 2 & 67,9 (65,4--68,5)    & 1,78 & 0,89 & 135,8 & 102  & 4,2 \\
+16  & 4 & 45,0 (44,7--46,1)    & 2,69 & 0,67 & 179,9 & 122  & 4,2 \\
+\addlinespace
+64  & 1 & 126,8 (125,4--128,6) & 1,00 & 1,00 & 126,8 & 332  & 5,0 \\
+64  & 2 & 71,2 (68,1--71,5)    & 1,78 & 0,89 & 142,4 & 342  & 5,0 \\
+64  & 4 & 48,5 (46,5--49,1)    & 2,61 & 0,65 & 194,0 & 362  & 5,0 \\
+\addlinespace
+256 & 1 & 144,1 (141,4--152,4) & 1,00 & 1,00 & 144,1 & 1\,292 & 9,2 \\
+256 & 2 & 80,3 (77,9--81,6)    & 1,79 & 0,90 & 160,7 & 1\,302 & 9,2 \\
+256 & 4 & 52,0 (51,8--54,2)    & 2,77 & 0,69 & 208,1 & 1\,322 & 9,3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\figimage{fig_q2_files.png}{1}{Q2 : durée, efficacité et coût selon $p$ pour chaque $P$ (16 fichiers, médianes de 3 exécutions par point).}{fig:q2}
+\figimage{fig_Q2_p_P.png}{1}{Q2 : durée, mémoire de pointe et octets écrits en shuffle selon $p$ pour chaque $P$ (16 fichiers, médianes de 3 exécutions par point).}{fig:q2mem}
+
+\subsection*{Discussion}
+\begin{itemize}
+  \item \textbf{Effet du nombre de cœurs $p$.} La durée diminue avec $p$ mais moins vite que $p$ : avec $P=16$, elle passe de
+        120,8~s à 67,9~s puis 45,0~s (accélérations de 1,78 et 2,69, efficacités de 0,89 et 0,67). Les trois valeurs de $P$
+        se comportent de la même façon. Le temps CPU total augmente avec $p$ (117~s, 127~s puis 157~s pour $P=16$, soit
+        $+34\,\%$ de $p=1$ à $p=4$) : une partie du gain est payée par du travail supplémentaire ou de la contention.
+        Nous n'avons pas décomposé cette augmentation.
+  \item \textbf{Compromis durée / ressources.} Le coût $p\,T$ croît avec $p$ (de 120,8 à 179,9 secondes-cœur pour
+        $P=16$, soit $+49\,\%$). Un seul cœur est le moins coûteux mais le plus lent ; quatre cœurs sont les plus rapides
+        mais les plus coûteux. C'est ce compromis que la règle de Q3 doit arbitrer.
+  \item \textbf{Effet du nombre de partitions de shuffle $P$.} À $p$ fixé, augmenter $P$ ralentit : à $p=4$, 45,0~s,
+        48,5~s et 52,0~s pour $P=16$, 64 et 256 ($+7{,}8\,\%$ et $+15{,}7\,\%$) ; à $p=1$, $+5\,\%$ et $+19\,\%$. Le nombre
+        de tâches passe de 92 à 1\,292 (à $p=1$) alors que le volume écrit en shuffle reste faible (4 à 9~Mo pour environ
+        3~Go lus). Les octets échangés ne sont donc pas ce qui coûte ; l'écart est compatible avec le surcoût d'un grand
+        nombre de petites tâches (ordonnancement, démarrage), hypothèse que nous n'avons pas isolée. Sur cette charge,
+        le plus petit $P$ essayé est le meilleur.
+  \item \textbf{Retour à Q1 (B0 contre B1).} À 16 fichiers, B0 prend 44,5~s (tableau~\ref{tab:q1}). Spark avec un seul cœur (B1) est
+        2,7 fois plus lent (120,8~s) ; seule la combinaison $p=4$, $P=16$ (45,0~s) égale B0, avec quatre fois plus de
+        cœurs. Le seuil de Q1 dépend donc de $p$ et de $P$, ce qui motive Q3.
+  \item \textbf{Mémoire.} La mémoire de pointe (médiane de l'arbre de processus) croît avec $p$ : pour $P=16$, 1\,028~Mo,
+        1\,244~Mo puis 1\,500~Mo pour $p=1$, 2 et 4 ($+46\,\%$ de $p=1$ à $p=4$) ; pour $P=64$ de 1\,096 à 1\,490~Mo. Une
+        valeur de $P$ plus grande augmente aussi la mémoire à $p=1$ (1\,193~Mo pour $P=256$, soit $+16\,\%$), mais pas de
+        façon régulière : à $P=256$, $p=2$ mesure 1\,998~Mo, plus que $p=4$ (1\,741~Mo) ; nous n'avons pas cherché la
+        cause de cet écart (trois répétitions seulement). Aucun déversement sur disque (spill) n'a eu lieu dans les neuf
+        combinaisons : la mémoire de 16~Go n'est jamais limitante. Pour comparaison, Python (B0) à 16 fichiers utilise
+        environ 108~Mo (tableau~\ref{tab:q1}). Les octets « lus » vus par Spark (environ 3~Mo) ne comptent pas la lecture
+        des fichiers FLAC, faite dans des fonctions Python hors de ses compteurs ; nous ne les interprétons pas.
+  \item \textbf{Distribution des temps de tâches.} Deux exécutions de diagnostic à 16 fichiers avec $p=4$ (une pour
+        $P=16$, une pour $P=256$) montrent que l'étape la plus lourde est le décodage des FLAC : 8 tâches de 22 à 37~s pour
+        $P=16$ et de 20 à 26~s pour $P=256$. Les tâches sont équilibrées (rapport maximum sur médiane de 1,27 et 1,05) : il n'y
+        a pas de tâche traînante. L'étape dominante n'étant pas celle du shuffle, le réglage de $P$ a peu de marge, ce qui
+        est cohérent avec les écarts modestes du tableau~\ref{tab:q2}. Ces deux exécutions sont uniques : l'écart de médiane
+        entre elles (29,1~s contre 24,4~s) n'est pas interprétable comme un effet de $P$.
+  \item \textbf{Limite.} « Nœuds » signifie cœurs d'une même machine : les octets de shuffle sont écrits sur le disque local, et
+        aucun coût de réseau n'est mesuré.
+\end{itemize}
+
+\figimage{fig_task_distribution.png}{0.6}{Durées des tâches de l'étape la plus lourde (16 fichiers, $p=4$, une exécution de diagnostic pour $P=16$ et une pour $P=256$).}{fig:tasks}
+
+\section{Q3 : règle de choix de configuration}\label{sec:q3}
+
+\subsection*{Lots de test de 4, 8 et 16 fichiers (cinq répétitions)}
+Les lots de test sont les fichiers 9 à 24, cinq répétitions par configuration (165 exécutions : 135 pour Spark sur neuf
+configurations et trois volumes, 15 pour B0, 15 pour la variante AQE), toutes réussies et équivalentes, combinées aux cinq
+délais : 15 cas. Une exécution qui ne tient pas le délai est comptée dans le dénominateur de $R$.
+
+\begin{table}[ht]
+\centering\small
+\caption{Q3, lots de test de 4, 8 et 16 fichiers : 15 cas (3 volumes $\times$ 5 délais). $R$ : part des cas où le délai est
+tenu ; $C$ : coût moyen $p\,T$ ; $G$ : gain relatif de $C$ par rapport à B2 (négatif = surcoût).}\label{tab:q3}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Méthode & $R$ & $C$ moyen (s-cœur) & $C$ si délai tenu & $G$ vs B2 \\
+\midrule
+B2 : $p$, $P$ fixes réglés sur la calibration & 0,27 (4/15) & 94,0 & 46,5 & 0 \\
+B3 : choix de $p$ seul ($P=16$) & 0,60 (9/15) & 108,5 & 89,0 & $-15{,}5\,\%$ \\
+B4 : choix conjoint de $p$ et $P$ & 0,60 (9/15) & 108,5 & 89,0 & $-15{,}5\,\%$ \\
+B4 sans marge (ablation) & 0,53 (8/15) & 107,7 & 90,7 & $-14{,}6\,\%$ \\
+\midrule
+B0 : Python, un processus (référence) & 0,67 (10/15) & 25,6 & 20,8 & $+72{,}8\,\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{La règle tient le délai là où c'est possible.} Pour 6 des 15 cas, aucune des neuf configurations Spark
+        mesurées ne tient le délai (par exemple 16 fichiers en 30~s : la plus rapide demande 44,8~s). Le maximum atteignable
+        avec Spark est donc $R=9/15=0{,}60$, et B3 et B4 l'atteignent : elles tiennent le délai dans tous les cas
+        réalisables. B2, réglée sur des lots de 1 à 4 fichiers, ne tient que 4 cas : sa configuration fixe (par exemple
+        $p=1$ pour les délais longs) est trop lente dès que le volume grandit (118,6~s pour 16 fichiers). La règle qui tient
+        compte du volume apporte donc un gain de respect du délai.
+  \item \textbf{Mais elle ne réduit pas les ressources.} Le gain $G$ est négatif ($-15{,}5\,\%$) : B3 et B4 consomment plus
+        de secondes-cœur que B2 en moyenne, parce qu'elles prennent des configurations plus rapides, donc avec davantage de
+        cœurs, quand le volume ou le délai l'exige. Le coût moyen de B2 est plus bas parce que B2 échoue plus souvent. Un
+        gain de ressources n'est utile que si le délai est tenu, et c'est le cas de B3 et B4 seulement. La réponse à Q3 est
+        donc : oui pour le respect du délai, non pour une réduction des ressources par rapport à B2.
+  \item \textbf{B3 et B4 sont identiques.} Dans les 15 cas, B4 choisit $P=16$, comme B3 : sur cette charge, le plus petit $P$
+        est à la fois le plus rapide et le moins coûteux pour tout $p$ (Q2), donc choisir aussi $P$ n'apporte rien. La
+        comparaison B3/B4 du guide ne montre pas d'intérêt à régler $P$ ici ; ce résultat dépend de la grille
+        $\{16,64,256\}$, dont le plus petit élément domine.
+  \item \textbf{La marge sert.} Sans marge, un cas de plus est manqué ($R=0{,}53$) : pour 8 fichiers et un délai de 60~s, la
+        règle choisit un seul cœur (63,3~s mesurées). Les droites de calibration sous-estiment : pour $p=4$ et $P=16$,
+        $T=12{,}7+1{,}44\,V$ prédit 35,8~s pour 16 fichiers contre 44,8~s mesurées ($-20\,\%$). La marge de 15\,\% suffit ici
+        de justesse (délai de 45~s tenu avec 44,8~s).
+  \item \textbf{Python fait mieux sur ces volumes.} B0 tient 10 cas sur 15, pour un coût 4,2 fois plus faible que B3 et B4
+        (25,6 contre 108,5), car ces lots font au plus 3,2~Go, sous le seuil de Q1 (3 à 4~Go). La règle ne propose que des
+        configurations Spark ; sa valeur est de choisir parmi elles, pas de remplacer un Python plus adapté.
+  \item \textbf{Dispersion.} Sur cinq répétitions, quelques exécutions isolées sont nettement plus lentes que la médiane (par
+        exemple 105,6~s pour une médiane de 63,3~s, ou 72,1~s pour B0 à 16 fichiers, médiane 43,8~s) : le cache et les
+        autres processus du système ne sont pas contrôlés. La médiane y est robuste, pas le maximum.
+\end{itemize}
+
+\subsection*{Généralisation à 32 fichiers (huit fois le volume de calibration)}
+Cinq cas (un volume, cinq délais de 60 à 240~s fixés à l'avance), trois répétitions. Durées médianes mesurées : B0 91,0~s ;
+Spark à $P=16$ : 225,6~s ($p=1$), 126,9~s ($p=2$), 81,0~s ($p=4$).
+
+\begin{table}[ht]
+\centering\small
+\caption{Q3, lots de test de 32 fichiers : 5 cas (délais de 60, 90, 120, 180 et 240~s).}\label{tab:q3big}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Méthode & $R$ & $C$ moyen (s-cœur) & $C$ si délai tenu & $G$ vs B2 \\
+\midrule
+B2 : $p$, $P$ fixes réglés sur la calibration & 0,20 (1/5) & 225,6 & 225,6 & 0 \\
+B3 : choix de $p$ seul & 0,80 (4/5) & 296,0 & 289,0 & $-31{,}2\,\%$ \\
+B4 : choix conjoint & 0,80 (4/5) & 296,0 & 289,0 & $-31{,}2\,\%$ \\
+B4 sans marge (ablation) & 0,60 (3/5) & 276,3 & 267,8 & $-22{,}5\,\%$ \\
+\midrule
+B0 : Python, un processus (référence) & 0,60 (3/5) & 91,0 & 91,0 & $+59{,}7\,\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+L'avantage de la règle sur une configuration fixe se maintient hors du domaine de calibration (4 cas sur 5 contre 1), mais
+le surcoût aussi, et il grandit ($-31\,\%$). Le seul cas manqué est le délai de 60~s, que nulle configuration Spark ne tient
+(la plus rapide demande 81,0~s). La sous-estimation des droites s'aggrave : pour $p=4$ et $P=16$, 58,9~s prédites contre
+81,0~s mesurées ($-27\,\%$) ; sans marge, la règle choisit $p=2$ pour un délai de 120~s et le manque (126,9~s), tandis qu'avec
+la marge elle prend $p=4$ ; la marge est ici indispensable. B0 (91,0~s) manque le délai de 90~s d'une seconde, et B3/B4
+tiennent 4 cas sur 5 contre 3 pour B0 : à ce volume, proche du seuil de Q1, Spark à quatre cœurs (81,0~s) est un peu plus
+rapide que Python à un cœur, mais coûte plus de trois fois plus de secondes-cœur.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[ybar, width=0.95\textwidth, height=5.2cm, bar width=9pt, ymin=0, ymax=1,
+  ylabel={$R$ (délai tenu)}, symbolic x coords={B2,B3,B4,B4sm,B0}, xtick=data,
+  xticklabels={B2,B3,B4,B4 sans marge,B0}, enlarge x limits=0.12,
+  legend style={at={(0.5,1.03)},anchor=south,legend columns=2}]
+\addplot coordinates {(B2,0.27) (B3,0.60) (B4,0.60) (B4sm,0.53) (B0,0.67)};
+\addplot coordinates {(B2,0.20) (B3,0.80) (B4,0.80) (B4sm,0.60) (B0,0.60)};
+\legend{4--16 fichiers,32 fichiers}
+\end{axis}
+\end{tikzpicture}
+
+\begin{tikzpicture}
+\begin{axis}[ybar, width=0.95\textwidth, height=5.2cm, bar width=9pt, ymin=0,
+  ylabel={$C$ moyen (s-cœur)}, symbolic x coords={B2,B3,B4,B4sm,B0}, xtick=data,
+  xticklabels={B2,B3,B4,B4 sans marge,B0}, enlarge x limits=0.12]
+\addplot coordinates {(B2,94.0) (B3,108.5) (B4,108.5) (B4sm,107.7) (B0,25.6)};
+\addplot coordinates {(B2,225.6) (B3,296.0) (B4,296.0) (B4sm,276.3) (B0,91.0)};
+\end{axis}
+\end{tikzpicture}
+\caption{Q3 : respect du délai (haut) et coût moyen (bas) pour les deux jeux de test
+(tableaux~\ref{tab:q3} et~\ref{tab:q3big} ; médianes de 5 exécutions par configuration pour 4--16 fichiers, 3 pour 32 fichiers).}\label{fig:q3}
+\end{figure}
+
+\subsection*{Précision du modèle de durée sur les lots réservés}
+Le tableau~\ref{tab:modelacc} compare, pour chaque configuration, la durée prédite par les droites de calibration et la
+durée mesurée sur les lots de test (script \code{src/model_accuracy.py}). Erreur relative = (prédite $-$ mesurée)/mesurée.
+
+\begin{table}[ht]
+\centering\small
+\caption{Q3 : erreur relative du modèle de durée $T(V)=a+bV$ (ajusté sur 1, 2 et 4 fichiers) sur les lots réservés ;
+durée mesurée = médiane de 5 exécutions (4 à 16 fichiers) ou 3 (32 fichiers). Négatif = sous-estimation.}\label{tab:modelacc}
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+$p$ & $P$ & 4 fichiers & 8 fichiers & 16 fichiers & 32 fichiers \\
+\midrule
+1 & 16  & $-1{,}3\,\%$ & $-5{,}8\,\%$ & $-4{,}8\,\%$ & $-2{,}7\,\%$ \\
+1 & 64  & $+0{,}8\,\%$ & $+0{,}4\,\%$ & $+2{,}7\,\%$ & $+5{,}6\,\%$ \\
+1 & 256 & $-2{,}2\,\%$ & $-4{,}2\,\%$ & $-1{,}1\,\%$ & $+3{,}3\,\%$ \\
+2 & 16  & $0{,}0\,\%$  & $-6{,}2\,\%$ & $-10{,}4\,\%$ & $-9{,}3\,\%$ \\
+2 & 64  & $+0{,}5\,\%$ & $-1{,}0\,\%$ & $-2{,}2\,\%$ & $+1{,}6\,\%$ \\
+2 & 256 & $-4{,}5\,\%$ & $-3{,}2\,\%$ & $-5{,}2\,\%$ & $+0{,}2\,\%$ \\
+4 & 16  & $-2{,}3\,\%$ & $-9{,}5\,\%$ & $-20{,}5\,\%$ & $-27{,}8\,\%$ \\
+4 & 64  & $-2{,}0\,\%$ & $-4{,}6\,\%$ & $-13{,}4\,\%$ & $-14{,}1\,\%$ \\
+4 & 256 & $-3{,}4\,\%$ & $-3{,}4\,\%$ & $-9{,}9\,\%$ & $-9{,}7\,\%$ \\
+\midrule
+\multicolumn{2}{l}{Moyenne} & $-1{,}6\,\%$ & $-4{,}2\,\%$ & $-7{,}2\,\%$ & $-5{,}9\,\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Dans le domaine de calibration, le modèle est précis.} À 4 fichiers (même volume que la calibration, mais
+        d'autres fichiers), l'erreur reste entre $-4{,}5\,\%$ et $+0{,}8\,\%$.
+  \item \textbf{En extrapolation, il sous-estime, surtout à quatre cœurs.} Pour $p=4$, $P=16$, l'erreur passe de
+        $-2\,\%$ à $-21\,\%$ (16 fichiers) puis $-28\,\%$ (32 fichiers) ; pour $p=1$, elle reste sous $6\,\%$. Une droite
+        ajustée sur 1 à 4 fichiers ne voit pas le ralentissement par fichier qui apparaît à quatre cœurs sur de plus gros
+        lots ; nous n'en avons pas isolé la cause (le temps CPU total qui croît avec $p$, section~\ref{sec:q2}, en est une
+        piste).
+  \item \textbf{Conséquence pour la marge.} Calibrée sur la seule calibration (prédiction à 4 fichiers depuis 1 et
+        2 fichiers), la marge nécessaire aurait été d'environ $3\,\%$. Elle aurait suffi dans le domaine de calibration,
+        mais pas en extrapolation. La marge de $15\,\%$, plus prudente, a juste suffi à 16 fichiers (délai de 45~s tenu
+        avec 44,8~s) et n'aurait pas suffi à 32 fichiers pour $p=4$ si le délai avait été plus serré. Une marge qui
+        croît avec le rapport entre le volume demandé et le plus grand volume de calibration serait plus juste ; nous ne
+        l'avons pas testée.
+\end{itemize}
+
+\subsection*{Effet de l'exécution adaptative des requêtes (AQE)}
+Avec $p=4$ et $P=64$, activer AQE donne 19,4~s, 28,0~s et 44,7~s pour 4, 8 et 16 fichiers, contre 21,7~s, 29,8~s et 49,3~s
+sans AQE ($-10{,}6\,\%$, $-6{,}0\,\%$ et $-9{,}3\,\%$). Ces durées restent proches de celles de $P=16$ sans AQE (18,9~s, 26,7~s et
+44,8~s : $+2{,}6\,\%$, $+4{,}9\,\%$ et $-0{,}2\,\%$). AQE compense donc en grande partie le surcoût d'un nombre de partitions
+trop grand (Q2), sans faire mieux que le plus petit $P$. Une seule configuration AQE a été mesurée ($p=4$, $P=64$) : nous
+ne généralisons pas aux autres valeurs de $p$ et de $P$.
+
+
+\section{Exemple de fouille de données sur MetroPT-3}\label{sec:metropt-ex}
+
+Le sujet demande un exemple de fouille de données sur les indicateurs de MetroPT-3 : un premier modèle, IsolationForest, sur
+une table réduite. Le protocole a été fixé avant de regarder le test (script \code{metropt3_anomaly_example.py}) :
+21 indicateurs du traitement B (moyenne, écart-type et écart à l'historique des sept signaux analogiques, sur les fenêtres
+présentes) ; apprentissage jusqu'au 10/04/2020 (16\,768 fenêtres), période non certifiée saine puisque l'absence de rapport ne
+prouve pas le bon fonctionnement ; validation du 10 au 17/04/2020 (1\,874 fenêtres, sans rapport de panne), qui fixe le
+seuil au quantile 99,5\,\% des scores (0,683) ; règle d'alerte : score au-dessus du seuil sur six fenêtres consécutives
+(30~minutes) ; test à partir du 18/04/2020 (31\,895 fenêtres observées et notées, soit 110,75 jours) ; quatre intervalles de panne tirés de la
+fiche d'audit de J1, dont les dates restent à recontrôler dans le document d'origine. Une fenêtre observée dont un
+indicateur est vide (par exemple l'écart à l'historique juste après un trou) n'est pas notée : la grille de test compte
+39\,216 positions, dont 31\,895 notées, 7\,159 vides et 162 observées mais écartées. (Le fichier
+\code{metropt3_anomaly_example.json} compte 39\,054 fenêtres de test : il exclut ces 162 fenêtres écartées, de même
+que, pour l'incident de juin, il compte 629 positions au lieu des 631 de la grille, dont 2 écartées.)
+
+\paragraph{Résultat.} La règle ne se déclenche jamais sur la période de test : aucune alerte, donc zéro fausse alerte par
+jour, et \textbf{aucun des quatre incidents évaluables n'est détecté} (leurs fenêtres sont notées à $100\,\%$ pour trois
+d'entre eux et à $91\,\%$ pour le quatrième, 572 sur 631 positions de la grille). Nous n'avons pas modifié le seuil ni la règle après avoir vu ce
+résultat, ce qui reviendrait à les régler sur le test. 
+
+\paragraph{Diagnostic descriptif des scores (a posteriori).} Pour comprendre ce résultat nul, nous avons relevé les scores
+d'anomalie dans les intervalles de panne et en dehors, sans changer le seuil ni la règle (tableau~\ref{tab:mpscores}). Dans les
+quatre intervalles, la médiane des scores (0,56 à 0,61) est nettement plus haute que hors des intervalles (0,46) : les fenêtres de panne
+reçoivent en général des scores plus anormaux que le reste. Mais le seuil de 0,683, fixé sur une seule semaine de validation,
+n'est dépassé que par 0 à 0,35\,\% des fenêtres de panne, jamais six fois de suite, et par 0,09\,\% des fenêtres hors panne
+(le score maximal hors panne, 0,724, dépasse même le maximum des quatre incidents). Les scores de panne sont donc décalés vers le haut, mais les deux distributions se
+recouvrent : nous n'avons pas montré qu'un seuil sépare les pannes du fonctionnement normal. Cette lecture est descriptive : choisir maintenant un seuil plus bas pour
+« détecter » les incidents reviendrait à le régler sur le test, et nous ne le faisons pas. Une suite honnête fixerait le seuil
+sur une validation qui contient un incident, et testerait sur des incidents distincts.
+
+\begin{table}[ht]
+\centering\small
+\caption{Scores d'anomalie (seuil 0,683 fixé sur la validation) dans les intervalles de panne et hors de ces intervalles.}\label{tab:mpscores}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Intervalle & Fenêtres & Score médian & Score maximal & Part au-dessus du seuil \\
+\midrule
+18/04/2020 (journée) & 288 & 0,604 & 0,691 & 0,35\,\% \\
+29--30/05/2020 & 79 & 0,606 & 0,655 & 0 \\
+05--07/06/2020 & 572 & 0,607 & 0,684 & 0,17\,\% \\
+15/07/2020 & 55 & 0,565 & 0,605 & 0 \\
+\midrule
+Hors intervalles (test) & 30\,901 & 0,459 & 0,724 & 0,09\,\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.9\textwidth, height=6cm, ymin=0.4, ymax=0.76, ylabel={Score d'anomalie},
+  symbolic x coords={a,b,c,d,hors}, xtick=data,
+  xticklabels={18/04,29--30/05,05--07/06,15/07,Hors intervalles}, enlarge x limits=0.12,
+  legend style={at={(0.5,1.03)},anchor=south,legend columns=3}]
+\addplot[only marks, mark=*, blue] coordinates {(a,0.604) (b,0.606) (c,0.607) (d,0.565) (hors,0.459)};
+\addplot[only marks, mark=triangle*, mark size=3pt, orange] coordinates {(a,0.691) (b,0.655) (c,0.684) (d,0.605) (hors,0.724)};
+\addplot[red, dashed, thick, mark=none] coordinates {(a,0.683) (hors,0.683)};
+\legend{médiane,maximum,seuil (0{,}683)}
+\end{axis}
+\end{tikzpicture}
+\caption{Scores d'anomalie dans les intervalles de panne et en dehors (valeurs du tableau~\ref{tab:mpscores}).}\label{fig:mpscores}
+\end{figure}
+
+\paragraph{Portée.} Ce résultat n'est pas une preuve que les indicateurs sont inutiles : il vient d'un seul modèle, d'un seul
+jeu de variables, d'une période d'apprentissage peut-être déjà dégradée, et d'une règle (six fenêtres consécutives) peut-être trop
+stricte pour des pannes brèves, comme celle de 4~h~30 du 15/07. Détecter un incident en cours ne prouverait d'ailleurs pas la
+prédiction d'une panne avant son apparition. L'exemple montre seulement que la table du traitement B alimente un modèle, ce
+qui est son rôle ; l'étude de ce rapport porte sur la configuration de calcul.
+
+\section{Réponse aux hypothèses}\label{sec:hyp}
+
+\begin{itemize}
+  \item \textbf{H1 (gain non proportionnel) : confirmée.} À 16 fichiers, l'efficacité de Spark tombe à 0,89--0,90 pour
+        $p=2$ et 0,65 à 0,69 pour $p=4$, pour les trois valeurs de $P$ (tableau~\ref{tab:q2}) ; le coût $p\,T$ augmente de
+        44 à 53\,\% de $p=1$ à $p=4$. Avec la loi d'Amdahl~\eqref{eq:amdahl}, $S(4)=2{,}69$ correspond à une fraction non parallélisée
+        d'environ 16\,\% ; c'est une lecture indicative, car le temps CPU total croît aussi avec $p$.
+  \item \textbf{H2 (le partitionnement modifie le coût) : confirmée, dans le sens d'un surcoût.} À $p$ fixé, passer de
+        $P=16$ à $P=256$ allonge la durée de 16 à 19\,\% et multiplie les tâches par 11 à 14, sans déversement sur disque
+        et avec 4 à 9~Mo de shuffle. Sur cette charge dominée par le décodage, augmenter $P$ n'apporte rien.
+  \item \textbf{H3 (avantage du choix conjoint) : non confirmée.} B4 choisit toujours $P=16$, comme B3 : le choix
+        conjoint n'apporte rien par rapport au choix de $p$ seul (ablation B4/B3), et B3 comme B4 consomment plus que la
+        configuration fixe B2 ($G=-15{,}5\,\%$ et $-31\,\%$), tout en tenant le délai bien plus souvent.
+\end{itemize}
+
+\section{Synthèse et décision}
+
+Pour des lots de capteurs de type UK-DALE traités par fenêtres d'une seconde, sur une machine unique : en dessous
+d'environ 3,6~Go (entre 16 et 20 fichiers), un Python mono-processus suffit et est préférable à Spark ; au-dessus, la première amélioration à
+envisager est de paralléliser le Python par fichier, qui est plus rapide et moins coûteux que Spark à $p=4$ sur toutes les
+tailles mesurées jusqu'à 28,4~Go. Spark se justifie surtout pour dépasser une machine, ce que nous n'avons pas pu
+mesurer. Décision concrète : pour préparer des variables par fenêtres destinées à la surveillance d'un
+compresseur (MetroPT-3) ou à l'analyse de la consommation électrique d'un logement (UK-DALE), un lot de quelques
+gigaoctets se traite sur une machine avec un Python simple ; au-delà, on parallélise d'abord ce Python avant de
+déployer Spark. Nous n'annonçons aucune économie réelle ni aucune panne évitée : seules des durées et des
+secondes-cœur ont été mesurées.
+Si Spark est imposé : garder $P=16$, le plus petit des trois essayés ; choisir $p$ selon le volume et le délai avec la règle
+de Q3, qui tient le délai dans tous les cas réalisables mais n'économise pas de ressources par rapport à une configuration
+fixe réglée sur de petits lots.
+
+% ------------------------------------------------------------------ chapitre 5
+\chapter{Limites et perspectives}
+
+\section{Limites}
+
+\begin{itemize}
+  \item Aucun résultat ne provient d'un cluster : seul le parallélisme local d'une machine est mesuré.
+  \item UK-DALE : l'équivalence est vérifiée sur un fichier d'une heure. Les fenêtres à cheval sur deux fichiers ne
+        sont pas gérées, comme en J2 ; chaque fichier est une série indépendante.
+  \item Le journal détaillé des valeurs exclues (ligne par ligne) n'est pas reproduit en Spark, qui n'a pas de numéro
+        de ligne natif ; seuls les totaux le sont.
+  \item Traitement B : une fonction de fenêtre sans partition ramène toute la série dans une seule partition. C'est
+        sans danger ici (environ 61\,000 fenêtres pour MetroPT-3, 3\,600 par fichier UK-DALE) ; pour plusieurs fichiers
+        UK-DALE, on partitionne par fichier.
+  \item L'ordre de sommation des flottants diffère entre pandas ou NumPy et Spark : les résultats ne sont pas
+        identiques au dernier bit (sauf le traitement A de UK-DALE), mais très en dessous de $10^{-9}$.
+  \item Avec des fenêtres de 5 minutes, un historique de 5 minutes se réduit à la fenêtre précédente ; la durée de
+        l'historique est à confirmer d'après le guide.
+  \item Le coefficient de déphasage de la calibration n'est pas appliqué.
+  \item Le cache du système d'exploitation n'est pas contrôlé ; la première lecture d'un fichier peut être plus lente.
+  \item Mesures de J4 : un seul poste, une seule semaine de données (avec des trous), un seul réglage de Spark pour Q1
+        ($p=4$, $P=16$). Trois répétitions par point, cinq seulement pour le seuil de Q1 et pour les lots de test de 4 à 16 fichiers, alors que le
+        guide en demande cinq pour les comparaisons finales ; les étendues rapportées ne sont pas des intervalles de confiance.
+        Les mesures à 28,4~Go de Q1, de Q2 et de Q3 (32 fichiers) n'ont que trois répétitions.
+  \item Le seuil de Q1 contre B0 est mesuré entre 16 et 20 fichiers ; l'estimation de 3,6~Go est une interpolation, et près du seuil la
+        différence est du même ordre que la dispersion. Le 100~Go du guide n'a pas été testé (stockage et temps de mesure insuffisants).
+  \item « Nœuds » = cœurs du mode local : aucun coût de réseau, de sérialisation entre machines ni de panne n'est mesuré.
+  \item Spark décode le FLAC dans des fonctions Python : une partie de son coût vient de l'échange de données entre la
+        JVM et Python (Arrow), qui n'existe pas dans B0.
+  \item Les fichiers d'une minute de la semaine 12 n'ont pas été utilisés ; les résultats ne couvrent que les fichiers
+        horaires.
+  \item Aucune donnée préparée en Parquet : toutes les mesures partent des fichiers FLAC, et le gain d'une conversion
+        préalable (amortie sur plusieurs analyses) n'est pas mesuré.
+  \item B2, B3 et B4 sont comparées avec AQE désactivé ; AQE activé n'est mesuré que pour une configuration
+        ($p=4$, $P=64$).
+  \item Le protocole P4 (comparaison de stratégies de partitionnement, par clé ou par plages) n'a pas été réalisé :
+        une seule stratégie (regroupement par fichier et fenêtre) est mesurée.
+  \item La marge $m=15\,\%$ a été fixée a priori et non calibrée sur une validation séparée ; le modèle de durée
+        sous-estime de plus en plus en extrapolation (tableau~\ref{tab:modelacc}).
+  \item L'effet de la taille des blocs de lecture $Q$ n'est mesuré que sur un fichier (tableau~\ref{tab:qeffect}).
+\end{itemize}
+
+\section{Perspectives}
+
+\begin{itemize}
+  \item Répéter cinq fois les mesures de grand volume (28,4~Go) et mesurer Spark à plusieurs réglages $(p,P)$ à ces volumes.
+  \item Tester sur un cluster réel ou plusieurs machines pour séparer le coût de calcul du coût du réseau.
+  \item Préconvertir les fichiers FLAC en un format colonnaire (Parquet) pour mesurer ce que le décodage coûte à Spark.
+  \item Régénérer le rapport de qualité de J2 avec la version actuelle du code.
+  \item Améliorer l'exemple de fouille de données sur MetroPT-3 (section~\ref{sec:metropt-ex}) : autres variables, autres
+        modèles, et une règle d'alerte choisie sur une validation qui contienne un incident.
+\end{itemize}
+
+% ------------------------------------------------------------------ conclusion
+\chapter*{Conclusion générale}
+\addcontentsline{toc}{chapter}{Conclusion générale}
+
+La version PySpark des traitements A et B est écrite, testée et équivalente à la référence Python sur les vrais
+fichiers (écart maximal de quelques $10^{-13}$, cinq défauts injectés détectés). Les mesures de J4, sur un poste unique et
+jusqu'à 28,4~Go (141 fichiers UK-DALE), répondent ainsi à Q1 : contre un Python mono-processus, Spark devient plus
+rapide entre 16 et 20 fichiers (3 à 4~Go, seuil mesuré) et gagne un facteur 1,4 à 28,4~Go, mais contre un Python parallélisé sur le même
+nombre de cœurs, il reste plus lent (2,4 fois à 28,4~Go) et plus coûteux en ressources (1\,372 contre 576
+secondes-cœur) ; le seuil dépend donc de la référence choisie. Pour Q2, la durée baisse avec le nombre de cœurs mais moins vite que lui, au prix de plus de ressources et de
+mémoire, et le plus petit nombre de partitions de shuffle est le meilleur ; les octets échangés restent faibles. Pour Q3,
+une règle de choix du nombre de cœurs tient le délai dans tous les cas réalisables avec Spark, mais ne réduit pas les
+ressources par rapport à une configuration fixe ($G=-15{,}5\,\%$ à 16 fichiers au plus, $-31\,\%$ à 32 fichiers), et choisir
+aussi les partitions n'apporte rien ici ; l'exécution adaptative des requêtes compense en grande partie un $P$ trop grand. Ces conclusions valent pour une machine, un réglage de Spark et une semaine de données ; elles ne
+disent rien d'un cluster.
+
+% ------------------------------------------------------------------ intégrité
+\chapter*{Intégrité scientifique et outils d'assistance}
+\addcontentsline{toc}{chapter}{Intégrité scientifique et outils d'assistance}
+
+Toutes les valeurs de ce rapport proviennent d'exécutions réelles sur les machines décrites ; les essais échoués sont
+conservés (\code{docs/essais_echoues.md}). Les données sont citées avec leurs sources et licences ; aucune tentative
+de réidentification des occupants n'a été faite. Un assistant d'IA (Claude, Anthropic) a été utilisé, à la demande du groupe, pour : expliquer le sujet et les
+guides ; écrire et corriger les scripts Python et PySpark, le banc de mesure et les tests ; rédiger et mettre en forme
+ce rapport en \LaTeX{}. Les traitements et les mesures ont été exécutés par les membres du groupe sur leurs propres
+machines ; les valeurs numériques du rapport sont recopiées des sorties de ces exécutions (CSV, journaux, tableaux).
+La bibliographie a été constituée avec l'aide de l'assistant : plusieurs références n'ont été lues que par leur
+résumé, ce qui est signalé dans la liste, et doivent être vérifiées sur les sources originales. Chaque membre reste
+responsable du contenu et doit pouvoir expliquer le code, les formules et les journaux.
+
+% ------------------------------------------------------------------ bibliographie
+\begin{thebibliography}{99}
+\bibitem{flora} J. Will, L. Thamsen, J. Bader, O. Kao. Flora : Efficient Cloud Resource Selection for Big Data
+  Processing via Job Classification. arXiv:2502.21046, 2025. $^\star$ lu par résumé seulement.
+\bibitem{autoscaling} J. Will, N. Treide, L. Thamsen, O. Kao. Experimentally Evaluating the Resource Efficiency of
+  Big Data Autoscaling. IEEE Big Data 2024, DOI 10.1109/BigData62323.2024.10825367.
+\bibitem{li2023} Y. Li et al. Towards General and Efficient Online Tuning for Spark. PVLDB 16(12) : 3570--3583, 2023,
+  DOI 10.14778/3611540.3611548.
+\bibitem{lyu} C. Lyu, Q. Fan, P. Guyard, Y. Diao. A Spark Optimizer for Adaptive, Fine-Grained Parameter Tuning.
+  PVLDB 17(11) : 3565--3579, 2024, DOI 10.14778/3681954.3682021.
+\bibitem{suri} R. Suri, I. Gofman, G. Yu, J. C. Cresswell. Zero-Execution Retrieval-Augmented Configuration Tuning of
+  Spark Applications. arXiv:2503.03826, 2025 (prépublication).
+\bibitem{rateike} M. Rateike, I. W. Wambugu, C. Cintas, I. Giurgiu, S. Speakman. Stage-Level Executor Allocation in
+  Apache Spark with Cost--Performance Trade-offs. VLDB 2026, atelier AIDB.
+\bibitem{optex} S. Sidhanta, W. Golab, S. Mukhopadhyay. Deadline-Aware Cost Optimization for Spark. IEEE
+  Transactions on Big Data 7(1) : 115--127, 2021, DOI 10.1109/TBDATA.2019.2908188.
+\bibitem{rules} M. Jakobs, B. Veloso, J. Gama. Interpretable Rules for Online Failure Prediction : A Case Study on the
+  Metro do Porto dataset. arXiv:2502.07394, 2025.
+\bibitem{tahmasebi} A. Tahmasebi. Early Enough to Act ? Event Level Evaluation of Predictive Maintenance Alarms
+  Using the MetroPT-3 Dataset. 1st International Online Conference on Technologies (MDPI), novembre 2026, résumé.
+\bibitem{metropt3uci} N. Davari, B. Veloso, R. Ribeiro, J. Gama. MetroPT-3 Dataset. UCI Machine Learning Repository,
+  DOI 10.24432/C5VW3R.
+\bibitem{veloso2022} B. Veloso, R. P. Ribeiro, J. Gama, P. M. Pereira. The MetroPT dataset for predictive
+  maintenance. Scientific Data 9 : 764, 2022, DOI 10.1038/s41597-022-01877-3.
+\bibitem{kelly2015} J. Kelly, W. Knottenbelt. The UK-DALE dataset, domestic appliance-level electricity demand and
+  whole-house demand from five UK homes. Scientific Data 2 : 150007, 2015, DOI 10.1038/sdata.2015.7 ; données :
+  DOI 10.5286/UKERC.EDC.000002.
+\bibitem{zaharia2012} M. Zaharia et al. Resilient Distributed Datasets : A Fault-Tolerant Abstraction for In-Memory
+  Cluster Computing. USENIX NSDI, 2012.
+\bibitem{zaharia2016} M. Zaharia et al. Apache Spark : A Unified Engine for Big Data Processing. Communications of the
+  ACM 59(11) : 56--65, 2016.
+\bibitem{armbrust2015} M. Armbrust et al. Spark SQL : Relational Data Processing in Spark. ACM SIGMOD, 2015,
+  pp.~1383--1394.
+\bibitem{goldberg} D. Goldberg. What Every Computer Scientist Should Know About Floating-Point Arithmetic. ACM
+  Computing Surveys 23(1) : 5--48, 1991.
+\bibitem{chan} T. F. Chan, G. H. Golub, R. J. LeVeque. Algorithms for Computing the Sample Variance : Analysis and
+  Recommendations. The American Statistician 37(3) : 242--247, 1983.
+\bibitem{rfc9639} M.~Q.~C. van Beurden, A. Weaver. Free Lossless Audio Codec (FLAC). RFC 9639, IETF, 2024.
+\bibitem{sparktuning} Apache Spark. Performance Tuning (Spark SQL), AQE.
+  \url{https://spark.apache.org/docs/latest/sql-performance-tuning.html}.
+  Page consultée le 29/11/2026 (documentation de la version 4.3.0).
+\bibitem{sparkansi} Apache Spark. ANSI Compliance.
+  \url{https://spark.apache.org/docs/latest/sql-ref-ansi-compliance.html}.
+  Page consultée le 29/11/2026 (documentation de la version 4.3.0).
+\bibitem{esqcr2002} The Electricity Safety, Quality and Continuity Regulations 2002, SI 2002/2665, règlement~27 (tension
+  de l'alimentation). \url{https://www.legislation.gov.uk/uksi/2002/2665/regulation/27/made}. Consulté le 29/11/2026.
+\bibitem{wef2025} World Economic Forum, \emph{The Future of Jobs Report 2025}, Genève, janvier 2025.
+  \url{https://www.weforum.org/publications/the-future-of-jobs-report-2025}.
+\bibitem{iea2025} Agence internationale de l'énergie (AIE), \emph{Energy and AI}, Paris, 2025.
+  \url{https://www.iea.org/reports/energy-and-ai/executive-summary}.
+  Consulté le 05/12/2026.
+\end{thebibliography}
+
+% ------------------------------------------------------------------ annexe
+\appendix
+\chapter{Reproduction}
+
+Commandes, dans cet ordre, depuis la racine du projet (environnement virtuel actif) :
+
+\begin{lstlisting}
+python -m src.metropt3_spark --input "data/metropt3/MetroPT3(AirCompressor).csv"
+python -m src.ukdale_spark --input data/ukdale/vi-1363392000_236972.flac --calibration data/ukdale/calibration_house_1.cfg
+python -m src.compare_python_spark
+python -m pytest tests
+python -m pytest -k "not real_data"      # sans les vrais fichiers
+\end{lstlisting}
+
+Mesures de J4 (nécessitent le dossier \code{data/ukdale} rempli de 141 fichiers FLAC horaires), dans cet ordre :
+
+\begin{lstlisting}
+pip install -r requirements_j4.txt
+python -m src.benchmark --campaign q1_files --outdir results/benchmarks_ami
+python -m src.benchmark --campaign q2_files --outdir results/benchmarks_ami
+python -m src.benchmark --campaign q3_cal   --outdir results/benchmarks_ami
+python -m src.benchmark --campaign q3_test --reps 3 --outdir results/benchmarks_ami
+python -m src.benchmark --campaign q1_files --sizes 20 24 28 --reps 5 --outdir results/benchmarks_ami
+python -m src.benchmark --campaign q3_test --reps 5 --outdir results/benchmarks_ami
+python -m src.benchmark --campaign q3_big --outdir results/benchmarks_ami
+python -m src.selector --dir results/benchmarks_ami
+python -m src.selector --dir results/benchmarks_ami --test-campaign q3_big --deadlines 60 90 120 180 240 --tag _big
+python -m src.benchmark_figures --dir results/benchmarks_ami
+python -m src.model_accuracy --dir results/benchmarks_ami
+python -m src.metropt3_anomaly_example
+python -m pytest tests/test_benchmark.py tests/test_metropt3_example.py
+\end{lstlisting}
+
+Une campagne déjà exécutée n'est pas refaite : relancer avec davantage de répétitions n'ajoute que les répétitions
+manquantes. Le diagnostic des temps de tâches (section~\ref{sec:q2}) se produit avec deux exécutions de
+\code{python -m src.ukdale_spark} sur 16 fichiers (\code{-{}-master local[4]}, \code{-{}-shuffle-partitions} 16 puis 256, sorties dans
+\code{results/diag/P16} et \code{results/diag/P256}) suivies de \code{python -m src.task_distribution}. Les empreintes des 141 fichiers de
+la semaine 12 sont dans \code{results/manifest_ukdale_wk12.sha256}.
+
+Le fichier brut est \code{results/benchmarks_ami/runs.csv} (une ligne par exécution) ; les résumés et figures sont écrits à côté. Les paramètres figés des campagnes sont dans \code{configs/experiments.json} ; les journaux bruts dans \code{results/logs/}. Les figures du rapport sont copiées dans \code{rapport/figures/}.
+
+Les résultats Spark sont écrits dans \code{results/spark/} (CSV, rapports de qualité, \code{*_spark_run.json},
+\code{*_spark_diagnostics.json}, \code{*_spark_plans.txt}, \code{equivalence_report.json}) ; ceux de la référence
+Python restent dans \code{results/}. Les données ne sont pas jointes au dépôt : leurs sources et leurs empreintes SHA-256 sont
+rappelées ci-dessous, d'après la fiche d'audit J1 (sections 2.1 et 3.1).
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Élément & Valeur \\
+\midrule
+MetroPT-3, source & UCI Machine Learning Repository, jeu 791, DOI 10.24432/C5VW3R, CC BY 4.0 (selon la fiche UCI), téléchargé le 10/11/2026 par navigateur \\
+MetroPT-3, ZIP & \code{metropt3.zip}, 29\,093\,716 octets, SHA-256 \code{6d901b67a5d9420286deb80e53e439db52f8986f2f619503d06860eed2ebe761} \\
+MetroPT-3, CSV & \code{MetroPT3(AirCompressor).csv}, 218\,300\,507 octets, SHA-256 \code{db30ccb4ea402e3c8bf2c99db06e288d4f2a772f6928f9dbe26a920d69793e24} \\
+UK-DALE, source & UKERC Energy Data Centre (CEDA), DOI 10.5286/UKERC.EDC.000002, CC BY 4.0, téléchargé le 12/11/2026 (calibration par curl, FLAC par navigateur) \\
+UK-DALE, signal & \code{vi-1363392000_236972.flac}, 197\,105\,625 octets, SHA-256 \code{9351820ea1a5cb84c68aea4b5e70bb09cd2edba309dd65228ce9e5ca9b9a5e8c} \\
+UK-DALE, calibration & \code{calibration_house_1.cfg}, 125 octets, SHA-256 \code{0cc63130679a022d89b2cd812e74c42ae0a67cd790f7471414e61eec6bf5bc17} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Options utiles aux mesures : \texttt{-{}-master} \code{local[1|2|4]} (nombre de cœurs),
+\texttt{-{}-shuffle-partitions} \code{16|64|256}, \texttt{-{}-driver-memory}, et pour UK-DALE
+\texttt{-{}-preaggregate} et \texttt{-{}-block-windows}.
+
+\end{document}

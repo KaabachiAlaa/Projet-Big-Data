@@ -112,6 +112,14 @@ def run(df: pd.DataFrame) -> dict:
     scores = pd.Series(-model.score_samples(z[ok]), index=df.index[ok])        # grand = plus anormal
     threshold = float(np.quantile(scores[val[ok]], QUANTILE))
     res = evaluate(df[ok | df["is_missing_window"].astype(bool)], scores, threshold)
+    # Décompte sur la grille complète (positions notées, vides, et observées mais écartées faute d'indicateur complet) :
+    # windows_test et windows_expected ci-dessus excluent les fenêtres écartées.
+    te = t >= pd.Timestamp(TEST_START)
+    miss = df["is_missing_window"].astype(bool)
+    res["grid_test"] = dict(positions=int(te.sum()), scored=int((te & ok).sum()), missing=int((te & miss).sum()),
+                            observed_not_scored=int((te & ~ok & ~miss).sum()))
+    for inc, (a, b) in zip(res["incidents"], FAILURES):
+        inc["grid_positions"] = int(((t >= pd.Timestamp(a)) & (t <= pd.Timestamp(b))).sum())
     res.update(features=cols, train_windows=int(train.sum()), validation_windows=int(val.sum()), threshold=round(threshold, 4),
                quantile=QUANTILE, run_length=RUN_LENGTH, seed=SEED)
     return res

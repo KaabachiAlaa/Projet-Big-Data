@@ -9,3 +9,8 @@ __pycache__/
 *.zip
 results/benchmarks_ami/runs/
 results/benchmarks_threads/runs/
+
+livrables/
+groupe8_corrections.patch
+__pycache__/
+*.pyc

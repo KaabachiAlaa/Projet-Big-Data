@@ -1,0 +1,342 @@
+{
+  "benchmark_campaigns": {
+    "pilot": {
+      "dataset": "ukdale",
+      "sizes": [
+        900
+      ],
+      "ps": [
+        1,
+        4
+      ],
+      "Ps": [
+        16
+      ],
+      "ws": [
+        60
+      ],
+      "reps": 3
+    },
+    "ukdale_grid": {
+      "dataset": "ukdale",
+      "sizes": [
+        900,
+        1800,
+        0
+      ],
+      "ps": [
+        1,
+        2,
+        4
+      ],
+      "Ps": [
+        16,
+        64,
+        256
+      ],
+      "ws": [
+        60
+      ],
+      "reps": 3
+    },
+    "q_effect": {
+      "dataset": "ukdale",
+      "sizes": [
+        0
+      ],
+      "ps": [
+        4
+      ],
+      "Ps": [
+        16
+      ],
+      "ws": [
+        10,
+        30,
+        60,
+        300,
+        900,
+        3600
+      ],
+      "reps": 3
+    },
+    "p_wide": {
+      "dataset": "ukdale",
+      "sizes": [
+        0
+      ],
+      "ps": [
+        1,
+        2,
+        4,
+        8,
+        16
+      ],
+      "Ps": [
+        16
+      ],
+      "ws": [
+        60
+      ],
+      "reps": 3
+    },
+    "q1_files": {
+      "dataset": "ukdale_files",
+      "sizes": [
+        1,
+        2,
+        4,
+        8,
+        16,
+        32,
+        0
+      ],
+      "ps": [
+        4
+      ],
+      "Ps": [
+        16
+      ],
+      "ws": [
+        60
+      ],
+      "reps": 3,
+      "methods": [
+        "B0",
+        "B0par",
+        "spark"
+      ]
+    },
+    "q2_files": {
+      "dataset": "ukdale_files",
+      "sizes": [
+        16
+      ],
+      "ps": [
+        1,
+        2,
+        4
+      ],
+      "Ps": [
+        16,
+        64,
+        256
+      ],
+      "ws": [
+        60
+      ],
+      "reps": 3,
+      "methods": [
+        "B0",
+        "spark"
+      ]
+    },
+    "q3_cal": {
+      "dataset": "ukdale_files",
+      "sizes": [
+        1,
+        2,
+        4
+      ],
+      "offset": 0,
+      "ps": [
+        1,
+        2,
+        4
+      ],
+      "Ps": [
+        16,
+        64,
+        256
+      ],
+      "ws": [
+        60
+      ],
+      "reps": 3,
+      "methods": [
+        "spark"
+      ]
+    },
+    "q3_test": {
+      "dataset": "ukdale_files",
+      "sizes": [
+        4,
+        8,
+        16
+      ],
+      "offset": 8,
+      "ps": [
+        1,
+        2,
+        4
+      ],
+      "Ps": [
+        16,
+        64,
+        256
+      ],
+      "ws": [
+        60
+      ],
+      "reps": 2,
+      "methods": [
+        "B0",
+        "spark",
+        "spark_aqe"
+      ]
+    },
+    "q3_big": {
+      "dataset": "ukdale_files",
+      "sizes": [
+        32
+      ],
+      "offset": 24,
+      "ps": [
+        1,
+        2,
+        4
+      ],
+      "Ps": [
+        16,
+        64,
+        256
+      ],
+      "ws": [
+        60
+      ],
+      "reps": 3,
+      "methods": [
+        "B0",
+        "spark"
+      ]
+    },
+    "q3_cal_aqe": {
+      "dataset": "ukdale_files",
+      "sizes": [
+        1,
+        2,
+        4
+      ],
+      "offset": 0,
+      "ps": [
+        1,
+        2,
+        4
+      ],
+      "Ps": [
+        16,
+        64,
+        256
+      ],
+      "ws": [
+        60
+      ],
+      "reps": 3,
+      "methods": [
+        "spark_aqe_grid"
+      ]
+    },
+    "q3_test_aqe": {
+      "dataset": "ukdale_files",
+      "sizes": [
+        4,
+        8,
+        16
+      ],
+      "offset": 8,
+      "ps": [
+        1,
+        2,
+        4
+      ],
+      "Ps": [
+        16,
+        64,
+        256
+      ],
+      "ws": [
+        60
+      ],
+      "reps": 5,
+      "methods": [
+        "spark_aqe_grid"
+      ]
+    },
+    "q3_big_aqe": {
+      "dataset": "ukdale_files",
+      "sizes": [
+        32
+      ],
+      "offset": 24,
+      "ps": [
+        1,
+        2,
+        4
+      ],
+      "Ps": [
+        16,
+        64,
+        256
+      ],
+      "ws": [
+        60
+      ],
+      "reps": 3,
+      "methods": [
+        "spark_aqe_grid"
+      ]
+    },
+    "metropt3": {
+      "dataset": "metropt3",
+      "sizes": [
+        0
+      ],
+      "ps": [
+        1,
+        2,
+        4
+      ],
+      "Ps": [
+        16
+      ],
+      "ws": [
+        0
+      ],
+      "reps": 5
+    }
+  },
+  "selector": {
+    "margin": 0.15,
+    "deadlines_q3_test_s": [
+      15.0,
+      20.0,
+      30.0,
+      45.0,
+      60.0
+    ],
+    "deadlines_q3_big_s": [
+      60,
+      90,
+      120,
+      180,
+      240
+    ],
+    "fixed_P_B3": 16
+  },
+  "equivalence": {
+    "abs_tol": 1e-09,
+    "rel_tol": 1e-09
+  },
+  "seed": 20260301,
+  "timeout_s": 900,
+  "spark": {
+    "aqe_default": false,
+    "driver_memory": "4g",
+    "session_timezone": "UTC",
+    "ansi": false
+  },
+  "ukdale": {
+    "window_samples": 16000,
+    "block_windows_Q": 60
+  }
+}
