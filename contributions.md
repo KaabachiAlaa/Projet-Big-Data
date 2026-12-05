@@ -15,9 +15,9 @@
 
 | Poste | Propriétaire | Usage |
 |---|---|---|
-| Intel Core i7-12650H, 32 Go | | référence Python (J1, J2) |
-| AMD Ryzen 7 7435HS, 27,7 Go | | exécutions Spark de J3, essais préliminaires (`results/benchmarks/`) |
-| AMD Ryzen 5 7535HS, 16 Go | | mesures J4/J5 (`results/benchmarks_ami/`), description dans `environment/machine.txt` |
+| Intel Core i7-12650H, 32 Go | KHASKHOUSSI Salim| référence Python (J1, J2) |
+| AMD Ryzen 7 7435HS, 28 Go |REZGUI Mayssem Jihene | exécutions Spark de J3, essais préliminaires (`results/benchmarks/`) |
+| AMD Ryzen 5 7535HS, 16 Go |KAABACHI Alaa | mesures J4/J5 (`results/benchmarks/`) |
 
 ## Outils d'assistance
 
