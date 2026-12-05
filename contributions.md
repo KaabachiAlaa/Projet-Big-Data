@@ -4,7 +4,7 @@
 
 ## Répartition du travail
 
-| Membre | Cadrage et données (J1) | Référence Python (J2) | PySpark et équivalence (J3) | Benchmarks (J4) | Sélecteur (J5) | Rapport et soutenance |
+| Membre | Cadrage et données (J1) | Référence Python (J2) | PySpark et équivalence (J3) | Benchmarks (J4) | Sélecteur (J5) | Rapport |
 |---|---|---|---|---|---|---|
 | REZGUI Mayssem Jihene | | | | | | |
 | KAABACHI Alaa | | | | | | |
