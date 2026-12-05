@@ -6,10 +6,10 @@
 
 | Membre | Cadrage et données (J1) | Référence Python (J2) | PySpark et équivalence (J3) | Benchmarks (J4) | Sélecteur (J5) | Rapport |
 |---|---|---|---|---|---|---|
-| REZGUI Mayssem Jihene | | | | | | |
-| KAABACHI Alaa | | | | | | |
-| KHASKHOUSSI Salim | | | | | | |
-| HAMDI Yosr| | | | | | |
+| REZGUI Mayssem Jihene | | | x| | | x|
+| KAABACHI Alaa | | | |x |x | x|
+| KHASKHOUSSI Salim |x | x| | | | x|
+| HAMDI Yosr| | | x| | | x|
 
 ## Machines utilisées
 
