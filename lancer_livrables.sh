@@ -8,6 +8,8 @@ rm -rf "$OUT"; mkdir -p "$OUT/tests_pkg" "$OUT/resultats_pkg"
 # ------------------------------------------------------------------ TESTS : code, versions, paramètres, tests, commandes
 { echo "# Environnement de mesure"; date; python --version; java -version 2>&1 | head -3; echo; echo "# pip freeze"; pip freeze; } > "$OUT/tests_pkg/ENVIRONNEMENT.txt"
 cp -r src tests "$OUT/tests_pkg/"
+for d in configs environment manifests rapport; do [ -d "$d" ] && cp -r "$d" "$OUT/tests_pkg/" || true; done
+for f in README.md contributions.md; do [ -f "$f" ] && cp "$f" "$OUT/tests_pkg/" || true; done
 for f in pytest.ini requirements.txt requirements_j4.txt audit_rules.md; do [ -f "$f" ] && cp "$f" "$OUT/tests_pkg/"; done
 [ -d docs ] && cp -r docs "$OUT/tests_pkg/"
 cat > "$OUT/tests_pkg/REPRODUCTION.md" <<'EOF'
@@ -53,7 +55,7 @@ cat > "$OUT/tests_pkg/DONNEES.md" <<'EOF'
 - MetroPT-3 : N. Davari, B. Veloso, R. Ribeiro, J. Gama, UCI Machine Learning Repository, jeu 791, DOI 10.24432/C5VW3R.
   Article : B. Veloso et al., Scientific Data 9:764, 2022, DOI 10.1038/s41597-022-01877-3.
 - Semaine 12 (J4) : 1 732 fichiers téléchargés le 29/11/2026 ; seuls les 141 fichiers horaires (environ 201 Mo) sont gardés
-  (28 354 292 429 octets) ; les fichiers d'environ une minute (3 Mo) sont exclus ; empreintes SHA-256 :
+  (28 354 292 304 octets de FLAC ; 28 354 292 429 avec le fichier de calibration) ; les fichiers d'environ une minute (3 Mo) sont exclus ; empreintes SHA-256 :
   results/manifest_ukdale_wk12.sha256 (dans l'archive Résultats).
 EOF
 find "$OUT/tests_pkg" -name "__pycache__" -type d -prune -exec rm -rf {} + 2>/dev/null || true
@@ -63,7 +65,7 @@ find "$OUT/tests_pkg" -name "__pycache__" -type d -prune -exec rm -rf {} + 2>/de
 R="$OUT/resultats_pkg"
 cp "$RES/runs.csv" "$R/"
 for f in "$RES"/*.csv "$RES"/*.png; do [ -f "$f" ] && cp "$f" "$R/"; done
-for f in *.log resume_final.txt resume_ami.txt resume_q1_q2.txt; do [ -f "$f" ] && cp "$f" "$R/" || true; done
+for f in results/logs/*.log *.log resume_final.txt resume_ami.txt resume_q1_q2.txt; do [ -f "$f" ] && cp "$f" "$R/" || true; done
 [ -f results/manifest_ukdale_wk12.sha256 ] && cp results/manifest_ukdale_wk12.sha256 "$R/"
 [ -d results/diag ] && cp -r results/diag "$R/diag"
 [ -f results/metropt3/metropt3_anomaly_example.json ] && cp results/metropt3/metropt3_anomaly_example.json "$R/"
@@ -82,6 +84,7 @@ cat > "$R/ESSAIS_ECHOUES_J4.md" <<'EOF'
 - Semaine 12 : 1 732 fichiers téléchargés dont des fichiers d'une minute (3 Mo) mêlés aux fichiers horaires ; seuls les 141
   fichiers horaires sont utilisés. 650 adresses étaient en erreur de téléchargement (missing_urls.txt).
 - Premier comptage de fichiers erroné (142 au lieu de 141, le fichier de calibration avait été compté) ; corrigé dans le rapport.
+  Le total d'octets 28 354 292 429 incluait aussi la calibration (125 octets) : FLAC seuls = 28 354 292 304 octets.
 - Exemple MetroPT-3 : la règle d'alerte fixée à l'avance ne déclenche aucune alerte ; seuil et règle non modifiés après le test.
 - Essais préliminaires sur un fichier : Spark plus lent que Python mono-processus, plus lent encore au-delà de deux cœurs.
 EOF
